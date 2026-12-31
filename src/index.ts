@@ -236,11 +236,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext): Promise<Respo
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith("/api/")) {
-      // Địa chỉ cũ: đưa người xem sang trang chính trên pages.dev (302 để còn đổi lại được)
-      if (url.hostname.endsWith(".workers.dev")) return Response.redirect("https://mytho3dmap.pages.dev/" + url.search, 302);
-      return env.ASSETS.fetch(req);
-    }
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(req);
     try { return await api(req, env, ctx); }
     catch (e) {
       if (e instanceof HttpError) return json({ error: e.message }, e.status);
