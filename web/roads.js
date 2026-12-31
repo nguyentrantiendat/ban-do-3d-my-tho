@@ -5,7 +5,7 @@ const HE=2.2,RV=`attribute vec4 aR,aQ;varying vec3 vW;varying vec4 vR,vQ;void ma
 // vR: lệch ngang (m), quãng dọc (m), nửa bề rộng, dài đoạn · vQ: cấp + ngẫu nhiên, một chiều, bán kính nút đầu, nút cuối
 const COM=`varying vec3 vW;varying vec4 vR,vQ;
 float ln(float d,float w,float a){return 1.-smoothstep(w-a,w+a,abs(d));}
-void out4(vec3 c,float rough){vec3 o=tone(litPBR(c,vec3(0.,0.,1.),vW,rough,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
+void out4(vec3 c,float rough){vec3 o=tone(litPBR(c,vec3(0.,0.,1.),vW,rough,1.)+toLin(c)*vec3(.09,.10,.13)*(1.-uDay));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 const ROAD=COM+`
 void main(){
  float D=distance(vW,uCam),near=1.-smoothstep(18.,70.,D),mid=1.-smoothstep(60.,260.,D),aa=clamp(D*.0016,.012,.35);
@@ -18,7 +18,7 @@ void main(){
   float n=max(1.,floor(L/4.+.5)),q=s/L*n,j=min(fract(q),1.-fract(q))*L/n;c*=1.-.33*ln(j,.018,aa)*mid*step(1.,L);
   c*=1.-.13*smoothstep(.52,.78,ns(p*.8+4.));c=mix(c,vec3(.40,.41,.36),smoothstep(.45,0.,e)*.45);
  }else{
-  float old=cl>4.5?.07:0.;c=mix(vec3(.43,.435,.435),vec3(.51,.51,.50),big)+old*.6;
+  float old=cl>4.5?.07:0.;c=mix(vec3(.365,.37,.375),vec3(.435,.435,.43),big)+old*.6;
   c*=1.+(gr-.5)*mix(.03,.26,near);
   // vệt bánh xe mòn bóng và vệt dầu giữa làn
   float lane=hw>3.?hw*.5:hw*.0,lu=abs(abs(u)-lane);c*=1.+.05*ln(lu-.78,.28,.3)*mid-.05*ln(lu,.24,.35)*ns(vec2(s*.23,u))*mid;

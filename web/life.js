@@ -26,7 +26,7 @@ float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 uniform vec4 uMe;
 // 0..1: mức cần xóa của điểm nằm giữa máy quay và người chơi (uMe.xyz), để không gì che tầm nhìn; uMe.w là khoảng chừa quanh xe, 0 thì tắt
 float cut(vec3 w){if(uMe.w<=0.||w.z<uMe.z-.7)return 0.;vec3 a=uMe.xyz-uCam,d=w-uCam;float L=length(a),t=dot(d,a)/L;if(t>L-uMe.w)return 0.;float r=length(d-a*(max(t,0.)/L)),k=mix(8.,2.6,clamp(t/L,0.,1.))+uMe.w*.25;return 1.-smoothstep(k*.82,k*1.08,r);}
-float fogv(float d){return smoothstep(2400.,14500.,d)*.88;}
+float fogv(float d){float s=max(3000.,uCam.z*3.0);return smoothstep(s,s+15500.,d)*.72;}
 vec3 toLin(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 toSrgb(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
@@ -47,9 +47,9 @@ vec3 litPBR(vec3 c,vec3 n,vec3 w,float rough,float ao){
  float wrap=max((dot(n,uSun)+.12)/1.12,0.);
  float sh=1.;
  if(ndl>.015)sh=shadk(w+n*.28,1.+min(1.65*sqrt(max(1.-ndl*ndl,0.))/max(ndl,.06),7.));
- vec3 ambL=toLin(uAmb)*(.48+.36*uDay);
- vec3 sunL=toLin(uSunC)*(2.45+1.15*uDay);
- vec3 skyBounce=mix(ambL*vec3(.58,.52,.42),ambL*vec3(.88,1.02,1.22),n.z*.5+.5);
+ vec3 ambL=toLin(uAmb)*(.42+.34*uDay);
+ vec3 sunL=toLin(uSunC)*(2.15+1.10*uDay);
+ vec3 skyBounce=mix(ambL*vec3(.56,.52,.44),ambL*vec3(.86,1.02,1.26),n.z*.5+.5);
  vec3 diff=alb*(skyBounce*ao+sunL*sh*(ndl*1.08+wrap*.10));
  vec3 H=normalize(uSun+V);
  float sp=pow(max(dot(n,H),0.),mix(88.,10.,rough))*mix(.55,.025,rough)*sh*smoothstep(0.,.14,ndl);
@@ -82,29 +82,64 @@ void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
   bool front=k>.5;
   float styleCol=floor(mod(sd+floor(r*4.),4.));
   bool isGround=front&&vU.y<3.45;
-  vec2 cellUV=vec2(vU.x/3.6,fract(vU.y/3.45));
+  vec2 cellUV=vec2(fract(vU.x/3.6),fract(vU.y/3.45));
   vec2 tileOrig=vec2(styleCol*.25,isGround?0.:.5);
   vec2 auv=tileUV(cellUV,tileOrig,vec2(.25,.5));
   vec3 tx=texture2D(uShopTex,auv).rgb;
-  // Tường hông tiết chế cửa sổ, thiên về lớp vữa thật chống rối
+  float sideWin=0.;
+  // Tường hông chủ yếu là vữa phẳng phong hóa, chỉ điểm xuyết ít cửa sổ chớp (không lặp ban công)
   if(!front){
-   vec2 plainUV=tileUV(vec2(vU.x*.18,vU.y*.18),vec2(styleCol*.25,.52),vec2(.04,.08));
+   float sideCol=mod(styleCol,2.)<.5?0.:3.;
+   vec2 plainUV=tileUV(vec2(vU.x*.16,vU.y*.16),vec2(sideCol*.25,.52),vec2(.04,.08));
    vec3 plaster=texture2D(uShopTex,plainUV).rgb;
-   float hasSideWin=step(.55,h2(vec2(floor(vU.x/4.2),floor(vU.y/3.45))+sd*2.3));
-   tx=mix(plaster,tx,hasSideWin*.85);
+   sideWin=step(.80,h2(vec2(floor(vU.x/4.4),floor(vU.y/3.45))+sd*2.3));
+   vec3 swTx=texture2D(uShopTex,tileUV(cellUV,vec2(sideCol*.25,.5),vec2(.25,.5))).rgb;
+   tx=mix(plaster,swTx,sideWin*.85);
+   styleCol=sideCol;
   }
-  // Hòa sắc nhẹ với bảng màu tường thực tế để từng căn không bị trùng lặp
-  vec3 tint=mix(vec3(1.),vC*1.04,.38);
+  // Hòa sắc tự nhiên + biến thiên vi mô theo không gian để tường dài không bị lặp đều
+  float macro=0.93+0.13*ns(vW.xy*.065+sd);
+  vec3 tint=mix(vec3(1.),vC*1.04,.38)*macro;
   c=tx*tint;
-  // Bóng chân tường tiếp xúc vỉa hè & hốc mái
-  ao=mix(.66,1.,smoothstep(0.,2.4,vU.y));
-  // Phát hiện ô kính để tăng phản xạ ban ngày và phát sáng ấm vào ban đêm
-  float glass=smoothstep(.04,.16,tx.b-tx.r*.88)*smoothstep(.15,.55,tx.b);
-  float shopGlow=isGround?smoothstep(.05,.18,tx.r-tx.b*.9)*smoothstep(.22,.68,tx.r):0.;
-  rough=mix(.82,.18,glass);
-  float roomOn=step(.42,h2(vec2(floor(vU.x/3.6),floor(vU.y/3.45))+sd*5.1));
-  em=(glass*roomOn*.85+shopGlow*.95)*(1.-uDay);
-  ec=mix(vec3(1.,.82,.52),vec3(.92,.95,1.),step(.84,h1(sd+floor(vU.y/3.45)*9.)));
+  // Bóng chân tường tiếp xúc vỉa hè & gờ chỉ tầng (cornice AO)
+  ao=mix(.64,1.,smoothstep(0.,2.4,vU.y))*mix(.86,1.,smoothstep(0.,.14,1.-cellUV.y));
+  // Mặt nạ ô kính & cửa hiệu CHÍNH XÁC theo tọa độ UV trong shophouse_atlas.webp (tường vữa KHÔNG phát sáng ban đêm!)
+  float glassMask=0.,shopMask=0.;
+  float u_=cellUV.x,v_=cellUV.y;
+  float inBox=0.;
+  if(!isGround){
+   if(styleCol<.5){
+    inBox=(step(.07,u_)*step(u_,.44)+step(.56,u_)*step(u_,.93))*step(.24,v_)*step(v_,.80);
+    glassMask=inBox*.20;
+   }else if(styleCol<1.5){
+    inBox=step(.14,u_)*step(u_,.86)*step(.16,v_)*step(v_,.79);
+    glassMask=inBox*smoothstep(.02,.10,tx.b-tx.r*.90);
+   }else if(styleCol<2.5){
+    inBox=step(.16,u_)*step(u_,.91)*step(.32,v_)*step(v_,.78);
+    glassMask=inBox*smoothstep(.01,.09,tx.b-tx.r*.88);
+   }else{
+    inBox=(step(.10,u_)*step(u_,.44)+step(.56,u_)*step(u_,.90))*step(.22,v_)*step(v_,.78);
+    glassMask=inBox*.24;
+   }
+   if(!front)glassMask*=sideWin;
+  }else{
+   if(styleCol>.5&&styleCol<1.5){
+    inBox=step(.12,u_)*step(u_,.88)*step(.06,v_)*step(v_,.78);
+    shopMask=inBox*.85;
+   }else if(styleCol<.5){
+    inBox=(step(.07,u_)*step(u_,.44)+step(.56,u_)*step(u_,.93))*step(.08,v_)*step(v_,.80);
+    shopMask=inBox*.28;
+   }
+  }
+  rough=mix(.82,.16,clamp(glassMask*1.2+shopMask*.7,0.,1.));
+  vec2 roomId=vec2(floor(vU.x/3.6),floor(vU.y/3.45));
+  float rh=h2(roomId+sd*5.1);
+  float roomOn=step(.58,rh)*(.55+.45*h2(roomId*1.7+sd));
+  float shopOn=step(.44,h1(floor(vU.x/3.6)*2.3+sd*3.7));
+  // Ánh sáng ấm trong phòng có gradient nhẹ từ trần xuống sàn
+  float winGrad=mix(.78,1.12,v_);
+  em=(glassMask*roomOn*.72+shopMask*shopOn*.82)*winGrad*(1.-uDay);
+  ec=mix(vec3(1.,.78,.44),vec3(.88,.94,1.),step(.80,h1(sd+roomId.y*9.+roomId.x*3.)));
   // Micro-bump từ độ tương phản vật liệu (phào chỉ, cửa chớp, khe vữa)
   float lum=dot(tx,vec3(.3,.59,.11));
   n=bump(n,vW,lum,.16,dist);
@@ -112,13 +147,20 @@ void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
   // Nhà xưởng / kho: vách tôn sóng xám từ cột 4 hàng dưới của shophouse_atlas
   vec2 auv=tileUV(vec2(vU.x/5.2,vU.y/4.8),vec2(.75,0.),vec2(.25,.5));
   vec3 tx=texture2D(uShopTex,auv).rgb;
-  c=tx*mix(vec3(1.),vC,.28);rough=.48;
+  c=tx*mix(vec3(1.),vC,.28)*(.92+.14*ns(vW.xy*.05));rough=.48;
   ao=mix(.7,1.,smoothstep(0.,2.2,vU.y));
  } else if(k<3.5){
-  // Mái bằng bê tông phong hóa từ roofs_atlas góc dưới-phải
-  vec2 auv=tileUV(vU*.16,vec2(.5,0.),vec2(.5,.5));
+  // Mái bằng bê tông phong hóa: xoay/dịch theo từng nhà + nhiễu phong hóa không gian để phá vỡ lưới lặp 2x2
+  float rot=mod(sd,2.)>.5?1.:0.;
+  vec2 ruv0=(rot>.5?vU.yx:vU)*.11+vec2(sd*.17,sd*.29);
+  vec2 auv=tileUV(ruv0,vec2(.5,0.),vec2(.5,.5));
   vec3 tx=texture2D(uRoofTex,auv).rgb;
-  c=tx*mix(vec3(1.),vC,.32);rough=.86;
+  float wth=.86+.24*ns(vW.xy*.048+sd)+.09*ns(vW.xy*.19);
+  float avg=dot(tx,vec3(.3,.59,.11));
+  // Làm dịu đường mạch quá đậm trên ảnh bê tông gốc
+  tx=mix(vec3(avg),tx,.62)*wth;
+  c=tx*mix(vec3(1.),vC,.38);rough=.88;
+  n=bump(n,vW,avg,.12,dist);
  } else if(k<4.5){
   // Mái dốc: tự động khớp ngói đất nung / tôn xanh / tôn đỏ theo màu vệ tinh Sentinel-2
   bool isBlue=vC.b>vC.r*1.05;
@@ -133,7 +175,7 @@ void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
   } else {
    tx=mix(tx,tx*mix(vec3(.88),vC*1.22,.35),.4);
   }
-  c=tx;
+  c=tx*(.91+.16*ns(vW.xy*.085+sd));
   rough=isClay?.62:.38;
   float lum=dot(tx,vec3(.3,.59,.11));
   n=bump(n,vW,lum,.22,dist);
@@ -143,7 +185,7 @@ void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
  }
 
  vec3 o=litPBR(c,n,vW,rough,ao);
- o+=toLin(ec)*em*1.45;
+ o+=toLin(ec)*em*.78;
  o=tone(o);
  gl_FragColor=vec4(mix(o,uHor,fogv(dist)),1.);
 }`;
@@ -158,13 +200,57 @@ void main(){
  float g=sin(uT*1.35+iP.x*.065+iP.y*.05)+.45*sin(uT*2.8+iP.x*.27+iP.y*.21);
  p.xy+=vec2(.045,.032)*g*aSw*max(p.z-1.2,0.)*.28;
 #elif defined(MAN)
- float ps=floor(iS.z+.5),t=clamp((1.4-p.z)/.65,0.,1.),lg=step(.9,abs(aSw)),ar=step(.5,abs(aSw))*(1.-lg),ho=p.x;
- if(ps<.5)p.x+=sin(iS.y)*aSw*(lg>.5?(.9-p.z)*.5:(1.4-p.z)*.45);
- else if(ps>3.5&&ps<4.5){if(lg<.5){float b=1.15,d=(ar>.5?.56:p.z-.84),x=p.x;p.x=x*cos(b)+sin(b)*d;p.z=ar>.5?1.07-t*.72+ho:.84+cos(b)*d-x*sin(b);}}
- else{bool up=ps<1.5?aSw>.5:ps<2.5?aSw<-.5:true;if(ar>.5&&up&&ps<4.5||ar>.5&&ps>4.5){float aa=min(t*2.,1.),f=max(t*2.-1.,0.);
-   if(ps<1.5){p.x=ho+.2*aa-.10*f;p.z=1.4-.28*aa+.54*f;p.y*=1.-.18*f;}else if(ps<2.5){p.x=ho+.12*aa+.26*f;p.z=1.4-.3*aa+f*(.16+.10*sin(uT*4.6+iS.y));}else{p.x=ho+.18*aa+.26*f;p.z=1.4-.3*aa+.08*f;}}
-  if(ps>4.5){if(lg>.5){float q=clamp((.84-p.z)/.84,0.,1.);if(q<.51){p.x=q*.86;p.z=.47+ho*.9;}else{p.x=.43+ho*(q-.5)*2.;p.z=.47*(1.-(q-.5)*2.);}}else p.z-=.37;}
-  else p.xy+=vec2(.012,.02)*sin(uT*1.1+iS.y)*p.z;}
+ float ps=floor(iS.z+.5),lg=step(.9,abs(aSw)),ar=step(.5,abs(aSw))*(1.-lg);
+ float sg=aSw>=0.?1.:-1.;
+ if(ps<.5){
+  // Bước đi tự nhiên: xoay khớp háng/vai bằng ma trận góc thật + gập nhẹ đầu gối + nhún nhịp cơ thể
+  float st=sin(iS.y)*sg;
+  if(lg>.5){
+   float ang=st*.44,ca=cos(ang),sa=sin(ang);
+   vec2 d=vec2(p.x,p.z-.86);
+   p.x=d.x*ca-d.y*sa;p.z=.86+d.x*sa+d.y*ca;
+   float kl=clamp((.48-p.z)/.48,0.,1.);
+   float kb=max(0.,-cos(iS.y)*sg*.48+max(0.,-st)*.32);
+   p.x-=kb*.26*kl;p.z+=kb*.07*kl;
+  }else if(ar>.5){
+   float ang=st*.36,ca=cos(ang),sa=sin(ang);
+   vec2 d=vec2(p.x,p.z-1.34);
+   p.x=d.x*ca-d.y*sa;p.z=1.34+d.x*sa+d.y*ca;
+   float el=clamp((1.10-p.z)/.30,0.,1.);
+   p.x+=max(0.,st)*.08*el;
+  }else{
+   float tw=sin(iS.y)*.055*smoothstep(.86,1.34,p.z);
+   float ct=cos(tw),st2=sin(tw);
+   p.xy=mat2(ct,st2,-st2,ct)*p.xy;
+  }
+  p.z+=abs(sin(iS.y))*.024;
+ }else if(ps>3.5&&ps<4.5){
+  if(lg<.5){
+   float ang=.68,ca=cos(ang),sa=sin(ang);
+   vec2 d=vec2(p.x,p.z-.88);
+   p.x=d.x*ca+d.y*sa;p.z=.88-d.x*sa+d.y*ca;
+  }
+ }else if(ps>4.5){
+  // Tư thế ngồi tự nhiên trên ghế đá công viên / ghế nhựa quán ăn
+  if(lg>.5){
+   float q=clamp((.88-p.z)/.88,0.,1.),th=p.x;
+   if(q<.48){float t=q/.48;p.x=t*.38;p.z=.46+th*.85;}
+   else{float t=(q-.48)/.52;p.x=.38+th-t*.04;p.z=.46*(1.-t);}
+  }else{
+   p.z-=.39;
+   if(ar>.5){float t=clamp((1.34-p.z-.39)/.52,0.,1.);p.x+=t*.16;p.z+=t*.06;}
+  }
+ }else{
+  // Đứng xem điện thoại (ps=1), trò chuyện (ps=2), đứng xem hàng (ps=3)
+  float t=clamp((1.34-p.z)/.52,0.,1.);
+  bool actArm=ps<1.5?(aSw<-.5):ps<2.5?(aSw>.5):true;
+  if(ar>.5&&actArm){
+   if(ps<1.5){p.x+=t*.24;p.z+=max(0.,t-.45)*.34;}
+   else if(ps<2.5){p.x+=t*.20;p.z+=max(0.,t-.45)*(.20+.09*sin(uT*3.8+iS.y));}
+   else{p.x+=t*.18;p.z+=max(0.,t-.5)*.14;}
+  }
+  p.xy+=vec2(.006,.009)*sin(uT*1.1+iS.y)*smoothstep(.8,1.6,p.z);
+ }
 #else
  p.x+=sin(iS.y)*aSw*(p.z<.95?(.9-p.z)*.5:(1.4-p.z)*.45);
  #ifdef BOAT
@@ -298,7 +384,7 @@ export async function createLife(map,before,waterAfter,opt){
       tex.minFilter=LinearMipmapLinearFilter;
       tex.magFilter=LinearFilter;
       tex.generateMipmaps=true;
-      tex.anisotropy=4;
+      tex.anisotropy=8;
       tex.needsUpdate=true;
       uni.value=tex;
       map.triggerRepaint();
@@ -354,7 +440,7 @@ export async function createLife(map,before,waterAfter,opt){
    gl_FragColor=vec4(c,1.);
   }`);
   const hazeM=full(`void main(){vec3 d=ray();if(d.z>=0.)discard;float D=uCam.z/-d.z,a=fogv(D);gl_FragColor=vec4(uHor*a,a);}`);
-  const shM=full(`void main(){vec3 d=ray();if(d.z>=-.004)discard;vec3 w=uCam+d*(uCam.z/-d.z);float a=(1.-shade(w))*.42*(1.-fogv(distance(w,uCam)));if(a<.004)discard;gl_FragColor=vec4(vec3(.08,.12,.22)*a,a);}`);
+  const shM=full(`void main(){vec3 d=ray();if(d.z>=-.004)discard;vec3 w=uCam+d*(uCam.z/-d.z);float a=(1.-shade(w))*.38*(1.-fogv(distance(w,uCam)));if(a<.004)discard;gl_FragColor=vec4(vec3(.09,.15,.26)*a,a);}`);
   shM.material.transparent=false;shM.renderOrder=-11;front.add(shM);
   hazeM.material.transparent=false;hazeM.renderOrder=-10;back.add(skyM);front.add(hazeM);
 
@@ -384,6 +470,7 @@ export async function createLife(map,before,waterAfter,opt){
 
   // ---- Hệ thống Instanced Mesh cho xe, người, thuyền, công trình, cây xanh
   const G=(geo,max,def={},mat)=>{
+    if(geo.index)geo=geo.toNonIndexed(); // tấm phẳng có chỉ mục: bỏ qua chỉ mục thì chỉ vẽ được một nửa
     const g=new InstancedBufferGeometry;
     for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);
     for(const[k,n]of[['iP',4],['iS',4],['iC',3],['iD',3]]){
@@ -480,7 +567,7 @@ export async function createLife(map,before,waterAfter,opt){
   function turn(o,want=0){const v=E[o.e*7+(o.dir>0?1:0)];let best=-1,bd=1,bs=-1e9;for(const e of adj[v]){for(const d of E[e*7]===E[e*7+1]?[1,-1]:[E[e*7]===v?1:-1]){if(e===o.e)continue;if(!can(e,d,o.foot))continue;if(!o.foot&&!o.me&&E[e*7+2]>8)continue;
       const q={dir:d};at(q,e,d>0?.5:lenOf(e)-.5);const cr=o.dx*q.dy-o.dy*q.dx,dt=o.dx*q.dx+o.dy*q.dy;let s=o.me?(want?want*Math.atan2(cr,dt)*2-(dt<-.8?4:0):dt*3-(E[e*7+2]-E[o.e*7+2])*.12):dt*1.2+Math.random()*2.4-(E[e*7+2]>7?.8:0)-(E[e*7+2]-E[o.e*7+2])*.15;if(s>bs){bs=s;best=e;bd=d}}}
     const over=o.dir>0?o.s-lenOf(o.e):-o.s;if(best<0){if(!can(o.e,-o.dir,o.foot)&&!o.me)return false;o.dir*=-1;o.s=o.dir>0?Math.max(0,over):lenOf(o.e);return true}o.e=best;o.dir=bd;o.k=0;o.s=bd>0?Math.max(0,over):lenOf(best)-Math.max(0,over);return true}
-  const SH=['#d95448','#3c76b4','#ecece6','#2f3b46','#e4ae3c','#44946e','#a865a0','#73a8c6','#cfc8b6','#b6422d'].map(h=>new Color(h).convertLinearToSRGB().toArray()),CAR=['#eeedea','#cfd3d5','#282d32','#849096','#a63028','#264a70','#dfdacf','#55624c'].map(h=>new Color(h).convertLinearToSRGB().toArray()),PT=['#2d3746','#4d5566','#726250','#20242a','#828680'].map(h=>new Color(h).convertLinearToSRGB().toArray()),one=a=>a[Math.random()*a.length|0];
+  const SH=['#e8e6df','#365a82','#c9564b','#2c3540','#d8a948','#3d7a5e','#8e5c82','#6b96b2','#c8bea8','#a64b3a','#dce5ec','#596a52'].map(h=>new Color(h).convertLinearToSRGB().toArray()),CAR=['#eeedea','#cfd3d5','#282d32','#849096','#a63028','#264a70','#dfdacf','#55624c'].map(h=>new Color(h).convertLinearToSRGB().toArray()),PT=['#262f3c','#3f4a5c','#5e5346','#1e2228','#6c7278','#303d4d'].map(h=>new Color(h).convertLinearToSRGB().toArray()),one=a=>a[Math.random()*a.length|0];
   const CV=[[0,.02],[270,.03],[330,.14],[355,.5],[370,.85],[445,.85],[465,.34],[590,.3],[605,.72],[685,.72],[705,.26],[810,.2],[930,.32],[955,.75],[970,1],[1045,1],[1065,.5],[1200,.42],[1290,.2],[1380,.05],[1440,.02]],crowd=m=>{let i=0;while(i<CV.length-2&&CV[i+1][0]<m)i++;const[a,b]=[CV[i],CV[i+1]];return a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,(m-a[0])/(b[0]-a[0])))},peak=m=>[[360,450],[600,690],[960,1050]].some(([a,b])=>m>=a-8&&m<=b+8);
   const around=(x,y,r)=>{if(Math.hypot(x-nearAt[0],y-nearAt[1])<25&&Math.abs(r-nearAt[2])<r*.15)return;nearAt=[x,y,r];const d=(a,b)=>Math.hypot(a-x,b-y);nearK=schools.filter(k=>k.e.length&&d(k.x,k.y)<r+60);nearP=seats.filter(p=>d(p.x,p.y)<r);nearS=[];if(signs)for(const[k,s]of signs){const c=data.get(k)?.cat;if((c==='food'||c==='cafe'||c==='shop')&&d(s[0],s[1])<r)if(!(s.ok??=onRoad(s[0]+Math.cos(s[2])*1.7,s[1]+Math.sin(s[2])*1.7)?1:2,s.ok===1))nearS.push([s[0]+Math.cos(s[2])*1.25,s[1]+Math.sin(s[2])*1.25,s[2],c])}
     O.bench.n=0;for(const p of nearP)if(p.b)put(O.bench,p.x,p.y,0,p.a,1,0,0,1,[1,1,1],[1,1,1]);flush(O.bench);O.stool.n=0;nearS.forEach((s,i)=>{if(s[3]!=='shop')put(O.stool,s[0]+Math.cos(s[2])*.9,s[1]+Math.sin(s[2])*.9,0,s[2],1,0,0,1,STL[i%4],STL[i%4])});flush(O.stool)};const STL=[[.88,.32,.26],[.2,.52,.80],[.95,.72,.22],[.28,.62,.38]];
@@ -689,8 +776,22 @@ export async function createLife(map,before,waterAfter,opt){
     idx=await ask('idx');idx.forEach((c,i)=>cells.push({x:c[0],y:c[1],i,st:0,m:null}));
     const g=await ask('graph');({E,P,W,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);RD.build(g);opt.onRoads?.(on);GT.solids(g.med,g.fen.f,g.rail);
     for(const q of g.rail){let s=[q[0],q[1]],n=0;const add=()=>{if(s.length<4)return;const x=s[0]/10,y=s[1]/10,k=Math.floor(x/250)*1e4+Math.floor(y/250);(bank.get(k)??bank.set(k,{x:Math.floor(x/250)*250+125,y:Math.floor(y/250)*250+125,q:[],m:null}).get(k)).q.push(s)};for(let i=2;i<q.length;i+=2){n+=Math.hypot(q[i]-q[i-2],q[i+1]-q[i-1]);s.push(q[i],q[i+1]);if(n>1500){add();s=[q[i],q[i+1]];n=0}}add()}
-
-    {const k=M.kit(),w=[.92,.92,.90];for(let i=0;i<sigP.length;i+=7){const a=sigP[i+2],c=Math.cos(a),s=Math.sin(a),hw=sigP[i+4]/2,o=sigP[i+6],bx=sigP[i]+s*o,by=sigP[i+1]-c*o,p=(u,v)=>[bx+c*u-s*v,by+s*u+c*v,.05];for(let v=-hw+.3;v<hw-.3;v+=.95)k.quad(p(-3.4,v),p(-.6,v),p(-.6,v+.5),p(-3.4,v+.5),w);const v0=sigP[i+5]?0:-hw+.2;k.quad(p(.5,v0),p(.85,v0),p(.85,hw-.2),p(.5,hw-.2),w)}for(let i=0;i<g.zb.length;i+=10)if(g.zb[i+9]){const[x,y,nx,ny,W0]=g.zb.slice(i,i+5),p=(u,v)=>[x+ny*u+nx*v,y-nx*u+ny*v,.05];for(let v=-W0/2+.3;v<W0/2-.3;v+=.95)k.quad(p(-1.4,v),p(1.4,v),p(1.4,v+.5),p(-1.4,v+.5),w)}cross=G(k.done(),1,{},sm(OBJ_V,`varying vec3 vW,vC;varying float vK,vLit;void main(){float a=.76*(1.-fogv(distance(vW,uCam)));gl_FragColor=vec4(vec3(mix(.32,.92,uDay))*a,a);}`,u,{...blend}));cross.m.renderOrder=-7;put(cross,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(cross)}
+    {const k=M.kit(),w=[.95,.95,.93];
+      const arrow=(p,v)=>{
+        // Mũi tên sơn trắng chỉ hướng đi thẳng (u=3.6 là mũi nhọn hướng về giao lộ, u=7.2 là đuôi)
+        k.quad(p(4.9,v-.14),p(7.3,v-.14),p(7.3,v+.14),p(4.9,v+.14),w);
+        k.quad(p(3.5,v),p(5.1,v-.46),p(5.1,v+.46),p(3.5,v),w);
+      };
+      for(let i=0;i<sigP.length;i+=7){
+        const a=sigP[i+2],c=Math.cos(a),s=Math.sin(a),hw=sigP[i+4]/2,o=sigP[i+6],bx=sigP[i]+s*o,by=sigP[i+1]-c*o,p=(u,v)=>[bx+c*u-s*v,by+s*u+c*v,.05];
+        for(let v=-hw+.35;v<hw-.55;v+=1.0)k.quad(p(-3.5,v),p(-.55,v),p(-.55,v+.52),p(-3.5,v+.52),w);
+        const two=sigP[i+5],v0=two?0:-hw+.25;
+        k.quad(p(.55,v0),p(.95,v0),p(.95,hw-.25),p(.55,hw-.25),w);
+        if(two){if(hw>=3.2)arrow(p,hw*.5)}
+        else{if(hw>=4.0){arrow(p,-hw*.46);arrow(p,hw*.46)}else arrow(p,0)}
+      }
+      for(let i=0;i<g.zb.length;i+=10)if(g.zb[i+9]){const[x,y,nx,ny,W0]=g.zb.slice(i,i+5),p=(u,v)=>[x+ny*u+nx*v,y-nx*u+ny*v,.05];for(let v=-W0/2+.35;v<W0/2-.55;v+=1.0)k.quad(p(-1.45,v),p(1.45,v),p(1.45,v+.52),p(-1.45,v+.52),w)}
+      cross=G(k.done(),1,{},sm(OBJ_V,`varying vec3 vW,vC;varying float vK,vLit;void main(){float w=.88+.12*ns(vW.xy*1.6);float a=.82*w*(1.-fogv(distance(vW,uCam)));gl_FragColor=vec4(vec3(mix(.36,.95,uDay))*a,a);}`,u,{...blend}));cross.m.renderOrder=-7;put(cross,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(cross)}
     {const md=g.med,k=M.kit();for(const[sty,w,...q]of md){const pts=[];for(let i=0;i<q.length;i+=2)pts.push([q[i]/10,q[i+1]/10]);M.median(k,pts,w/10,sty)}medM=G(k.done(),1,{},mat);put(medM,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(medM)}
     {const k=M.kit();fences(k,g.fen);fenM=G(k.done(),1,{},mat);put(fenM,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(fenM)}
     lampAt[0]=1e9;
@@ -714,9 +815,9 @@ export async function createLife(map,before,waterAfter,opt){
       lin(u.uHor.value,P.hor);lin(u.uSky.value,P.sky);lin(sky.uTop.value,P.sky);lin(u.uWater.value,P.water);
       const up=Math.min(1,Math.max(0,(P.alt+1)/9));
       lin(u.uSunC.value,P.sun).multiplyScalar(up);
-      u.uSunC.value.r*=.66;u.uSunC.value.g*=.60;u.uSunC.value.b*=.48;
-      if(P.gold>.1){u.uSunC.value.g*=1-.15*P.gold;u.uSunC.value.b*=1-.38*P.gold}
-      u.uAmb.value.setRGB(.22+.36*P.day,.26+.38*P.day,.38+.36*P.day);
+      u.uSunC.value.r*=.86;u.uSunC.value.g*=.84;u.uSunC.value.b*=.78;
+      if(P.gold>.1){u.uSunC.value.g*=1-.16*P.gold;u.uSunC.value.b*=1-.40*P.gold}
+      u.uAmb.value.setRGB(.16+.30*P.day,.20+.35*P.day,.30+.42*P.day);
       sky.uSunOn.value=Math.min(1,Math.max(0,(P.alt+1.4)/1.4));
       u.uPx.value=map.getPixelRatio();
       glow&&(glow.visible=P.day<.95);pool.m.visible=P.day<.95;
