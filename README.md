@@ -8,6 +8,9 @@ Năm phường Mỹ Tho, Đạo Thạnh, Mỹ Phong, Thới Sơn, Trung An (tỉ
 
 ## Chạy thử trên máy
 Tạo `.dev.vars` có `SESSION_SECRET`, `SYNC_KEY`, `SHEET_URL`, rồi `npm install` và `npm run dev`.
+
+Chưa có Apps Script thì đặt `SHEET_URL=none`: bản đồ vẫn chạy, mã đăng nhập quản trị được in ra cửa sổ lệnh thay vì gửi email. `SESSION_SECRET` và `SYNC_KEY` là hai chuỗi ngẫu nhiên tự đặt.
+
 Trên Windows, nếu thư mục có đường dẫn quá dài, thêm `--persist-to <đường dẫn ngắn>` cho các lệnh wrangler.
 
 ## Triển khai
