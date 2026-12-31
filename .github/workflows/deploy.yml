@@ -1,0 +1,37 @@
+name: Tự động triển khai lên Cloudflare
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Thiết lập Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài đặt thư viện
+        run: npm ci
+
+      - name: Dựng mã nguồn bản đồ 3D
+        run: npm run build
+
+      - name: Triển khai Worker & Pages lên Cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: f74a00ea1346a0a8870609ea4b7e3fb6
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::Chưa đặt CLOUDFLARE_API_TOKEN trong GitHub Secrets (Settings → Secrets and variables → Actions). Hãy thêm token Cloudflare để mỗi lần push lên GitHub tự cập nhật Worker và Pages."
+            exit 0
+          fi
+          npx wrangler deploy
+          cd pages && npx wrangler pages deploy --project-name mytho3dmap --branch main --commit-dirty=true
