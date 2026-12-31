@@ -1,9 +1,13 @@
 // Phố xá Mỹ Tho 3D chân thực: shader PBR, texture WebP tối ưu máy yếu, cây alpha-card, công trình chuẩn Street View & hỗ trợ .glb từ Blender.
-import {WebGLRenderer,Scene,Camera,Matrix4,Vector3,Vector4,Color,ShaderMaterial,Mesh,InstancedBufferGeometry,InstancedBufferAttribute,BufferGeometry,BufferAttribute,Float32BufferAttribute,DoubleSide,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,Sphere,CanvasTexture,DataTexture,TextureLoader,DynamicDrawUsage,Shape,Path,ShapeGeometry,Vector2,PlaneGeometry,Points,Group,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ClampToEdgeWrapping,RepeatWrapping,WebGLRenderTarget,DepthTexture,UnsignedIntType,Frustum} from 'three';
+import {WebGLRenderer,Scene,Camera,Matrix4,Vector3,Vector4,Color,ShaderMaterial,Mesh,InstancedBufferGeometry,InstancedBufferAttribute,BufferGeometry,BufferAttribute,Float32BufferAttribute,DoubleSide,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,Sphere,CanvasTexture,DataTexture,TextureLoader,DynamicDrawUsage,Shape,Path,ShapeGeometry,Vector2,PlaneGeometry,BoxGeometry,Points,Group,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ClampToEdgeWrapping,RepeatWrapping,WebGLRenderTarget,DepthTexture,UnsignedIntType,Frustum} from 'three';
 import {CATS} from './common.js';
 import * as M from './models.js';
 import {LANDMARKS,signal,fences} from './landmarks.js';
 import {createGlbManager} from './glb-loader.js';
+import {createStreet} from './street.js';
+import {createGta} from './gta.js';
+import {createRoads} from './roads.js';
+import {rail} from './shore.js';
 
 const Q='?v='+__V__,C0=40075016.686*Math.cos(10.355*Math.PI/180),my=la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2,Y0=my(10.355),X0=(106.36+180)/360;
 export const toXY=(lng,lat)=>[(lng-106.36)/360*C0,(Y0-my(lat))*C0];
@@ -19,6 +23,9 @@ uniform mat4 uShM;uniform vec3 uShP;
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+uniform vec4 uMe;
+// 0..1: mức cần xóa của điểm nằm giữa máy quay và người chơi (uMe.xyz), để không gì che tầm nhìn; uMe.w là khoảng chừa quanh xe, 0 thì tắt
+float cut(vec3 w){if(uMe.w<=0.||w.z<uMe.z-.7)return 0.;vec3 a=uMe.xyz-uCam,d=w-uCam;float L=length(a),t=dot(d,a)/L;if(t>L-uMe.w)return 0.;float r=length(d-a*(max(t,0.)/L)),k=mix(8.,2.6,clamp(t/L,0.,1.))+uMe.w*.25;return 1.-smoothstep(k*.82,k*1.08,r);}
 float fogv(float d){return smoothstep(2400.,14500.,d)*.88;}
 vec3 toLin(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 toSrgb(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
@@ -61,7 +68,7 @@ const BLD_V=`attribute vec2 aUv;attribute vec4 aK;uniform float uGrow;varying ve
 void main(){vec3 p=position;p.z*=uGrow;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vC=aK.rgb/255.;vK=aK.a;vU=aUv/20.;gl_Position=projectionMatrix*w;}`;
 
 const BLD_F=FN+`varying vec3 vW,vC;varying vec2 vU;varying float vK;
-void main(){
+void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
  float kk=floor(vK+.5),k=floor(kk/32.),sd=mod(kk,32.);
  vec3 n=nrm(vW),c=vC;
  float rough=.78,ao=1.,em=0.;
@@ -184,7 +191,7 @@ void main(){
 }`;
 
 const OBJ_F=FN+`varying vec3 vW,vC,vN;varying vec2 vUv;varying float vK,vLit,vLf;
-void main(){
+void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
  vec3 n=dot(vN,vN)>.15?normalize(vN):nrm(vW);
  vec3 c=vC;
  float rough=.76,ao=1.,dist=distance(vW,uCam);
@@ -271,7 +278,7 @@ export async function createLife(map,before,waterAfter,opt){
   const small=innerWidth<=760||navigator.hardwareConcurrency<=4;
 
   const u={
-    uT:{value:0},uDay:{value:1},uGold:{value:0},uPx:{value:1},
+    uMe:{value:new Vector4},uT:{value:0},uDay:{value:1},uGold:{value:0},uPx:{value:1},
     uCam:{value:new Vector3},uSun:{value:new Vector3(0,0,1)},uSunC:{value:new Color},
     uHor:{value:new Color},uSky:{value:new Color},uAmb:{value:new Color},uWater:{value:new Color},
     uGrow:{value:1},uSh:{value:null},uShM:{value:new Matrix4},uShP:{value:new Vector3},
@@ -407,6 +414,8 @@ export async function createLife(map,before,waterAfter,opt){
     if(item){item.glb=loaded;item.m.visible=!loaded;map.triggerRepaint();}
   });
 
+  const ST=createStreet(front,HEAD,u,small,solidTex(255,255,255),()=>map.triggerRepaint());
+
   let sigs=new Map,sigP=null,cross=null,medM=null,fenM=null;
   const wakeMat=sm(OBJ_V,`varying vec3 vW,vC;varying float vK;void main(){float a=.18+.32*ns(vW.xy*1.2+uT);a*=1.-fogv(distance(vW,uCam));gl_FragColor=vec4(vec3(mix(.35,.96,uDay))*a,a);}`,u,{...blend,defines:{BOAT:1}});
   O.wake=G(M.wake(),130,{},wakeMat);O.wake.m.renderOrder=-5;
@@ -421,7 +430,7 @@ export async function createLife(map,before,waterAfter,opt){
 
   // ---- biển hiệu
   const cv=document.createElement('canvas');cv.width=1024;cv.height=2048;const cx=cv.getContext('2d'),tex=new CanvasTexture(cv);tex.minFilter=LinearMipmapLinearFilter;tex.flipY=false;tex.anisotropy=4;
-  const SG=G(new PlaneGeometry(1,1),64,{},sm(`attribute vec4 iP,iS;varying vec2 vU;varying vec3 vW;void main(){float c=cos(iP.w),s=sin(iP.w);vec3 r=vec3(-s,c,0.);vec3 p=iP.xyz+r*position.x*iS.x+vec3(0,0,position.y*iS.y);vW=p;vU=(vec2(position.x+.5,.5-position.y)+vec2(iS.z,iS.w))/vec2(2.,32.);gl_Position=projectionMatrix*vec4(p,1.);}`,`uniform sampler2D uTex;varying vec2 vU;varying vec3 vW;void main(){vec3 c=texture2D(uTex,vU).rgb;gl_FragColor=vec4(c*mix(1.02,.38+.62*uDay+.08*uGold,uDay),1.);}`,{...u,uTex:{value:tex}}));
+  const SG=G(new PlaneGeometry(1,1),64,{},sm(`attribute vec4 iP,iS;varying vec2 vU;varying vec3 vW;void main(){float c=cos(iP.w),s=sin(iP.w);vec3 r=vec3(-s,c,0.);vec3 p=iP.xyz+r*position.x*iS.x+vec3(0,0,position.y*iS.y);vW=p;vU=(vec2(position.x+.5,.5-position.y)+vec2(iS.z,iS.w))/vec2(2.,32.);gl_Position=projectionMatrix*vec4(p,1.);}`,`uniform sampler2D uTex;varying vec2 vU;varying vec3 vW;void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;vec3 c=texture2D(uTex,vU).rgb;gl_FragColor=vec4(c*mix(1.02,.38+.62*uDay+.08*uGold,uDay),1.);}`,{...u,uTex:{value:tex}}));
   let signs=null,data=new Map,signAt=[1e9,0],slots=Array(64).fill(null);
   const sign=(i,p)=>{const x=(i%2)*512,y=(i>>1)*64,c=(CATS[p.cat]||CATS.service)[1];cx.save();cx.beginPath();cx.rect(x,y,512,64);cx.clip();cx.fillStyle=c;cx.fillRect(x,y,512,64);cx.fillStyle='#ffffff28';cx.fillRect(x,y,512,5);cx.fillStyle='#0003';cx.fillRect(x,y+59,512,5);cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='middle';let f=38;do cx.font=`700 ${f}px "Be Vietnam Pro"`;while(cx.measureText(p.name).width>488&&--f>19);cx.fillText(p.name,x+256,y+34,492);cx.restore()};
   function drawSigns(x,y,z){
@@ -513,15 +522,15 @@ export async function createLife(map,before,waterAfter,opt){
     let g=null,m=17;for(const s of nearS){const d=Math.hypot(s[0]-o.x,s[1]-o.y);if(d<m&&clear(o.x,o.y,s[0],s[1])){m=d;g=s}}if(!g)return false;const sit=g[3]!=='shop'&&Math.random()<.55,k=sit?0:(Math.random()-.5)*2.2,f=sit?.9:0;o.tg={x:g[0]-Math.sin(g[2])*k+Math.cos(g[2])*f,y:g[1]+Math.cos(g[2])*k+Math.sin(g[2])*f,h:sit?g[2]:g[2]+Math.PI,pose:sit?5:3,t:sit?20+Math.random()*30:8+Math.random()*12};o.act=1;return true}
   function live(o,dt,sc){if(o.act>4)return foot(o,dt,sc);if(!o.act){if((o.nx-=dt)>0)return false;o.nx=10+Math.random()*30;if(!decide(o))return false}const g=o.tg;
     if(o.act===1){o.pose=0;if(walk(o,g.x,g.y,dt,sc))o.act=2}else if(o.act===2){face(o,g.h,dt);o.pose=g.pose;if((g.t-=dt)<=0){o.pose=0;if(o.free)stroll(o);else o.act=3}}else if(walk(o,o.sx,o.sy,dt,sc))o.act=0;return true}
-  const person=(o,sc)=>{const k=o.t==='kid'?.8:1;put(shadeT,o.x,o.y,o.z,0,.42*sc*k,0,0,o.vis);put(O[o.t],o.x,o.y,o.z,o.h,sc*k,o.ph,o.pose,o.vis,o.c,o.c2)};
+  const person=(o,sc)=>{const k=o.t==='kid'?.8:1;put(shadeT,o.x,o.y,o.z,0,.42*sc*k,0,0,o.vis);if(!ST.person(o,sc*k,o.t==='kid'))put(O[o.t],o.x,o.y,o.z,o.h,sc*k,o.ph,o.pose,o.vis,o.c,o.c2)};
   const vq=new Vector4,seen=(x,y)=>{vq.set(x,y,1,1).applyMatrix4(cam.projectionMatrix);if(vq.w<=0)return 0;const X=vq.x/vq.w,Y=vq.y/vq.w;return Math.abs(X)<1.12&&Y<1.12&&Y>-1.25?Math.hypot(x-u.uCam.value.x,y-u.uCam.value.y,u.uCam.value.z):0};let was=[1e9,0,0],fill=0;
   const LEN={moto:2,moto2:2,car:4.5,suv:5,truck:7.6,bus:9.6};
   let me=null,front2=new Map;
   function sim(dt,x,y,zoom){
     const near=me?300:Math.min(1500,Math.max(170,1250*2**(15.2-zoom))),sc=me?1:Math.min(3,Math.max(1,2**((17.6-zoom)*.72))),den=(q>1?1:q?.65:.35)*crowd(minute)*(peak(minute)&&!nearK.length?.62:1),nM=Math.round((small?110:220)*den*(me?.4:1)),nP=Math.round((small?75:175)*den*(me?.5:zoom>15.2?1:.2));around(x,y,Math.min(near,620));
     {const sp=Math.hypot(x-was[0],y-was[1])/Math.max(dt,.008)+Math.abs(zoom-was[2])*near/Math.max(dt,.008);was=[x,y,zoom];fill=sp>near*.9?.25:fill-dt}const deep=me?210:Math.max(650,near*.75);let f=0,w=0;const base=zoom<14.2?0:1;
-    const xw=A.filter(o=>o.on&&o.onr);front2.clear();for(const o of A)if(o.on&&!o.foot){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}
-    for(const k in O)if(!STAY.includes(k))O[k].n=0;shadeT.n=0;
+    const xw=A.filter(o=>o.on&&o.onr);front2.clear();for(const o of A)if(o.on&&!o.foot){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}if(me?.free){for(const o of GT.cars()){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}if(me.gr?.on&&me.gr.d<-.4)xw.push(me)}
+    for(const k in O)if(!STAY.includes(k))O[k].n=0;shadeT.n=0;ST.begin(q);ST.park(nearP,sc);
     for(const o of A){const lim=o.foot?nP:nM,i=o.foot?w++:f++,want=base&&(i<lim||o.act>1&&o.foot);o.wide=1+(sc-1)*.32;
       if(!o.on){if(!want||fill<=0&&Math.random()<.6)continue;if(!spawn(o,x,y,near*(fill>0?o.foot?.75:1:1.15)))continue;const v=seen(o.x,o.y);if(fill>0){o.vis=1;if(o.foot&&!o.free&&Math.random()<.2)pair(o)}else if(v&&v<deep){o.on=false;o.act=0;continue}else o.vis=v?0:1}
       const dm=Math.hypot(o.x-x,o.y-y),sv=seen(o.x,o.y),drop=(!want||o.gone||dm>near*1.35)&&(!sv||sv>deep||zoom<14.2);if(drop&&!sv)o.vis=0;o.vis+=(drop?-1:1)*dt*2.4;if(o.vis<=0&&drop){o.on=o.gone=false;o.st=0;continue}o.vis=Math.min(1,o.vis);
@@ -538,22 +547,41 @@ export async function createLife(map,before,waterAfter,opt){
       else if((o.dir>0&&o.s>=L)||(o.dir<0&&o.s<=0)){if(!turn(o)){o.dir*=-1;o.s=Math.max(0,Math.min(L,o.s))}}
       at(o,o.e,o.s);side(o);const a=Math.min(1,dt*7);o.x+=(o.sx-o.x)*a+o.dx*o.v*dt*(1-a);o.y+=(o.sy-o.y)*a+o.dy*o.v*dt*(1-a);if(Math.hypot(o.sx-o.x,o.sy-o.y)>25){o.x=o.sx;o.y=o.sy}o.z+=(o.tz-o.z)*Math.min(1,dt*8);
       let dh=Math.atan2(o.dy,o.dx)-o.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));o.h+=dh*Math.min(1,dt*6);o.ln+=((o.foot?0:o.t[0]==='m'?Math.max(-.4,Math.min(.4,-dh*.9)):0)-o.ln)*Math.min(1,dt*6);o.ph+=dt*(o.foot?5.6*o.sp:0);
-      if(o.foot){o.pose=0;person(o,sc);continue}const sr=o.t[0]==='m'?.72:LEN[o.t]*.3;for(const q of o.t[0]==='m'?[0]:[-1,1])put(shadeT,o.x+Math.cos(o.h)*q*sr*.75*sc,o.y+Math.sin(o.h)*q*sr*.75*sc,o.z,0,sr*sc,0,0,o.vis);put(O[o.t],o.x,o.y,o.z,o.h,sc,o.ph,o.ln,o.vis,o.c,o.c2)}
-    if(me)drive(dt);
+      if(o.foot){o.pose=0;person(o,sc);continue}const sr=o.t[0]==='m'?.72:LEN[o.t]*.3;for(const q of o.t[0]==='m'?[0]:[-1,1])put(shadeT,o.x+Math.cos(o.h)*q*sr*.75*sc,o.y+Math.sin(o.h)*q*sr*.75*sc,o.z,0,sr*sc,0,0,o.vis);if(!(o.t[0]==='m'?ST.moto(o,sc,o.t==='moto2'):ST.car(o,sc)))put(O[o.t],o.x,o.y,o.z,o.h,sc,o.ph,o.ln,o.vis,o.c,o.c2)}
+    if(me){if(me.free){GT.step(me,dt,input);GT.show(me)}else drive(dt);follow(dt)}ST.end();
     for(const k in O)if(!STAY.includes(k))flush(O[k]);flush(shadeT,false);
     O.barge.n=O.boat.n=O.wake.n=0;const bs=Math.min(2.6,Math.max(1,2**((15.6-zoom)*.6)));
     if(zoom>12.4)for(const b of B){b.s+=b.v*dt;if(b.s>b.L-1)b.s=0;const p=b.p,t=b.s/60|0,i=Math.min(t,p.length/2-2),f=b.s/60-i,g=(j)=>[p[j*2],p[j*2+1]],m=b.d>0?g:j=>g(p.length/2-1-j),[ax,ay]=m(i),[cx,cy]=m(i+1);const X=ax+(cx-ax)*f,Y=ay+(cy-ay)*f,h=Math.atan2(cy-ay,cx-ax);b.h??=h;let dh=h-b.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));b.h+=dh*Math.min(1,dt*.8);const v=Math.min(1,b.s/80,(b.L-b.s)/80);if(v<=0)continue;put(b.big?O.barge:O.boat,X,Y,0,b.h,bs,0,0,v,b.c,b.c2);put(O.wake,X-Math.cos(b.h)*(b.big?10:0)*bs,Y-Math.sin(b.h)*(b.big?10:0)*bs,.12,b.h,bs*(b.big?5.5:2.6),0,0,v,b.c,b.c2)}
     flush(O.barge);flush(O.boat);flush(O.wake,false)}
 
   // ---- tự lái xe máy theo mạng đường
-  const input={gas:0,brake:0,turn:0};let onRide=null,hud=0;
+  // điểm đường xe chạy được gần nhất
+  function snap(x,y){let b=[1e9];for(let r=1;r<8&&b[0]>1e8;r+=2)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const f=E[e*7+3],c=E[e*7+2];if(!(f&2)||c>7||nc[e])continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5];k++){const a=(st+k)*4,d=Math.hypot(P[a]-x,P[a+1]-y)+(c>6?18:c>5?9:0);if(d<b[0])b=[d,e,P[a+3],P[a],P[a+1],P[a+2]]}}return b[0]>1e8?null:{e:b[1],s:b[2],x:b[3],y:b[4],z:b[5]}}
+  function chase(p,t){const v=E[p.e*7+(p.dir>0?1:0)];let m=1e9,be=-1,bd=1;for(const e of adj[v]){if(!(E[e*7+3]&2)||nc[e]||E[e*7+2]>9||e===p.e)continue;const d=E[e*7]===v?1:-1,w=E[e*7+(d>0?1:0)],q=Math.hypot(N[w*2]-t.x,N[w*2+1]-t.y)+Math.random()*25;if(q<m){m=q;be=e;bd=d}}if(be<0){p.dir*=-1;p.s=p.dir>0?.1:lenOf(p.e)-.1;return}p.e=be;p.dir=bd;p.k=0;p.s=bd>0?.1:lenOf(be)-.1}
+  O.beacon=G(new BoxGeometry(1,1,1),12,{},sm(`attribute vec4 iP,iS;attribute vec3 iC;varying vec3 vB;void main(){float c=cos(iP.w),s=sin(iP.w);vec3 p=position*vec3(.26,.5,.13);vB=iC*iS.w;gl_Position=projectionMatrix*vec4(iP.xyz+vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z),1.);}`,`varying vec3 vB;void main(){gl_FragColor=vec4(min(vB,vec3(1.)),1.);}`,u));
+  const RD=createRoads({front,sm,u,frustum});
+  const GT=createGta({A,ST,O,put,at,sm,u,blend,front,ask,side,can,lenOf,pick,dress,snap,chase,trunks:(x,y)=>{const r=[];if(trees)for(const c of trees.cells){if(Math.abs(c.x-x)>130||Math.abs(c.y-y)>130)continue;for(let i=c.a;i<c.b;i++){const X=trees.xy[i*2]/2,Y=trees.xy[i*2+1]/2,s=trees.ts[i*2+1];if(s&&Math.abs(X-x)<3&&Math.abs(Y-y)<3)r.push([X,Y,.2*s/100])}}return r},cells:()=>cells,net:()=>({E,P,W,grid,nc,names}),shade:(x,y,z,r,v)=>put(shadeT,x,y,z,0,r,0,0,v),shops:()=>{const r=[];if(signs)for(const[k,s]of signs){const p=data.get(k);if(p&&(p.cat==='food'||p.cat==='cafe'||p.cat==='shop'))r.push({ten:p.name,x:s[0],y:s[1]})}return r}});
+  const input={gas:0,brake:0,turn:0,run:0,jump:0};let onRide=null,hud=0;
   function drive(dt){const L=lenOf(me.e),end=me.dir>0?L-me.s:me.s,cl=E[me.e*7+2];let tv=input.brake?0:input.gas?Math.max(17,SP[cl]*1.5):me.hold?0:Math.min(9.5,SP[cl]);if(end<22&&(me.want||input.gas<1))tv=Math.min(tv,4.2+end*.35);
     {const c=Math.cos(me.h),n=Math.sin(me.h);for(const b of A){if(!b.on||b.foot)continue;const X=b.x-me.x,Y=b.y-me.y,f=X*c+Y*n;if(f<=0||f>45||Math.cos(b.h-me.h)<.2||Math.abs(Y*c-X*n)>(b.t[0]==='m'?.8:1.6))continue;const ga=f-1-LEN[b.t]/2;tv=Math.min(tv,ga<1?0:b.v+ga*.45)}}
     me.v+=(tv-me.v)*Math.min(1,dt*(input.brake?2.6:.9));if(input.brake&&me.v<.3){me.v=0;me.hold=true}if(input.gas)me.hold=false;me.s+=me.v*dt*me.dir;if((me.dir>0&&me.s>=L)||(me.dir<0&&me.s<=0)){turn(me,me.want);me.want=0}
-    at(me,me.e,me.s);side(me);const a=Math.min(1,dt*5);me.x+=(me.sx-me.x)*a+me.dx*me.v*dt*(1-a);me.y+=(me.sy-me.y)*a+me.dy*me.v*dt*(1-a);me.z+=(me.tz-me.z)*Math.min(1,dt*7);let dh=Math.atan2(me.dy,me.dx)-me.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));me.h+=dh*Math.min(1,dt*4);me.ln+=(Math.max(-.35,Math.min(.35,-dh*.8))-me.ln)*Math.min(1,dt*5);let dc=me.h-me.ch;dc=Math.atan2(Math.sin(dc),Math.cos(dc));me.ch+=dc*Math.min(1,dt*2.6);
-    put(O.moto,me.x,me.y,me.z,me.h,1,0,me.ln,1,[.86,.16,.13],[.98,.75,.2]);
-    const ahead=4,c=toLL(me.x+Math.cos(me.ch)*ahead,me.y+Math.sin(me.ch)*ahead);map.jumpTo({center:c,zoom:me.zoom,pitch:me.pitch,bearing:90-me.ch*180/Math.PI,elevation:me.z+1.5,padding:{left:0,right:0,top:0,bottom:0}});
-    if((hud+=dt)>.15){hud=0;onRide?.({kmh:Math.round(me.v*3.6),street:names[E[me.e*7+6]]||'Hẻm nhỏ',want:me.want,ll:toLL(me.x,me.y)})}}
+    at(me,me.e,me.s);side(me);const a=Math.min(1,dt*5);me.x+=(me.sx-me.x)*a+me.dx*me.v*dt*(1-a);me.y+=(me.sy-me.y)*a+me.dy*me.v*dt*(1-a);me.z+=(me.tz-me.z)*Math.min(1,dt*7);let dh=Math.atan2(me.dy,me.dx)-me.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));me.h+=dh*Math.min(1,dt*4);me.ln+=(Math.max(-.35,Math.min(.35,-dh*.8))-me.ln)*Math.min(1,dt*5);let dc=me.h-me.ch;dc=Math.atan2(Math.sin(dc),Math.cos(dc));me.ch+=dc*Math.min(1,dt*2.6);GT.show(me)}
+  // lan can bờ sông: dựng dần từng ô quanh người xem
+  const bank=new Map;function banks(x,y,z){let b=null,bd=900;for(const c of bank.values()){const d=Math.hypot(c.x-x,c.y-y);if(c.m)c.m.m.visible=z>16&&d<1500;else if(z>16&&d<bd){bd=d;b=c}}if(b){const k=M.kit();for(const q of b.q)rail(k,q);b.m=G(k.done(),1,{},mat);put(b.m,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(b.m)}}
+  function follow(dt){
+    u.uMe.value.set(me.x,me.y,me.z+1.1,me.fp?0:me.walk?.8:GT.room(me));
+    if(me.fp){ // góc thứ nhất: máy quay ở tầm mắt; zoom giữ nguyên, tâm nhìn đặt trước mặt đúng khoảng cách tương ứng
+      const F=62,ey=GT.eye(me),a=me.ch+(me.walk?me.yaw:0),p=me.walk?me.fpp:83.5,D=innerHeight*.5/Math.tan(F*Math.PI/360)*C0/(512*2**22.4),R=D*Math.sin(p*Math.PI/180),h=me.walk?a:me.h;
+      if(map.getVerticalFieldOfView()!==F)map.setVerticalFieldOfView(F);if(!me.walk)me.yaw=0;
+      const c=toLL(me.x+Math.cos(h)*ey[0]+Math.cos(a)*R,me.y+Math.sin(h)*ey[0]+Math.sin(a)*R);
+      map.jumpTo({center:c,zoom:22.4,pitch:p,bearing:90-a*180/Math.PI,elevation:me.z+ey[1]-D*Math.cos(p*Math.PI/180),padding:{left:0,right:0,top:0,bottom:0}});return tell(dt)}
+    if(map.getVerticalFieldOfView()!==fov0)map.setVerticalFieldOfView(fov0);
+    // ngồi trên xe: góc thứ 3 khóa sau xe, khoảng cách riêng cho từng loại
+    if(!me.walk){me.yaw=0;const k=Math.min(1,dt*5);me.pitch+=(76-me.pitch)*k;me.zoom+=(Math.min(22.2,21.95+Math.log2(innerHeight/800))-me.zoom)*k}
+    const ahead=2+2*Math.cos(me.yaw),c=toLL(me.x+Math.cos(me.ch)*ahead,me.y+Math.sin(me.ch)*ahead);map.jumpTo({center:c,zoom:Math.min(22.4,me.zoom+(me.zo||0)),pitch:me.pitch,bearing:90-(me.ch+me.yaw)*180/Math.PI,elevation:me.z+1.5,padding:{left:0,right:0,top:0,bottom:0}});tell(dt)}
+  const fov0=map.getVerticalFieldOfView();
+  function tell(dt){
+    if((hud+=dt)>.15){hud=0;const g=GT.state(me);onRide?.({...g,fp:!!me.fp,kmh:Math.round(Math.abs(me.v)*3.6),street:(me.free?g.street:names[E[me.e*7+6]])||'Hẻm nhỏ',want:me.want,ll:toLL(me.x,me.y)})}}
 
   // ---- Cây xanh phân cấp LOD cận/xa (đa sắc thái Dầu rái, Phượng vỹ, Muồng hoàng yến, Xoài/Nhãn miệt vườn)
   let treeAt=[1e9,0,0];
@@ -643,8 +671,8 @@ export async function createLife(map,before,waterAfter,opt){
     raf=requestAnimationFrame(tick);if(!on||document.hidden){lastT=n;return}
     const dt=(n-lastT)/1e3,z=map.getZoom();if(!me&&(q<1||z<13.3||opt.still)&&dt<(opt.still?1:.031))return;lastT=n;const d=Math.min(.06,dt);
     const[x,y]=cen();
-    if(opt.still){feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
-    u.uT.value+=d;if(N)sim(d,x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();
+    if(opt.still){RD.update(x,y,z);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
+    u.uT.value+=d;if(N)sim(d,x,y,z);RD.update(x,y,z);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();
     if(dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
     if(acc>2){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>13.3){bad=fps<33?bad+1:0;if(bad>1){bad=0;setQ(q-1)}}}
   };
@@ -652,14 +680,16 @@ export async function createLife(map,before,waterAfter,opt){
   setQ(opt.quality==='low'?0:opt.quality==='medium'?1:opt.quality==='high'?2:q);raf=requestAnimationFrame(tick);
 
   (async()=>{
-    const wd=await fetch('/data/water.json'+Q).then(r=>r.json());
+    const wd=await fetch('/data/water.json'+Q).then(r=>r.json());GT.lakes(wd.water);
     wd.water.forEach((p,pi)=>{const col=Math.max(...wd.col[pi])>200?[116,126,102]:wd.col[pi];const f=r=>{const o=[];for(let i=0;i<r.length;i+=2)o.push(new Vector2(r[i]/10,r[i+1]/10));return o},s=new Shape(f(p[0]));s.holes=p.slice(1).map(r=>new Path(f(r)));const wg=new ShapeGeometry(s),ca=new Float32Array(wg.attributes.position.count*3);for(let i=0;i<ca.length;i++)ca[i]=Math.min(1,col[i%3]/255*[1.08,1.04,1.02][i%3]);wg.setAttribute('aC',new BufferAttribute(ca,3));const m=new Mesh(wg,waterMat);m.frustumCulled=false;m.renderOrder=1;back.add(m)});
     wd.boats.forEach((p,i)=>{const L=(p.length/2-1)*60;for(let k=0;k<Math.max(1,Math.min(5,L/1500));k++){const big=i<12&&(i+k)%3===0&&L>4000;B.push({p,L,s:Math.random()*L,d:i%2?1:-1,v:big?2.6:4+Math.random()*2.5,big,c:big?[.90,.91,.89]:one([[.25,.52,.58],[.68,.3,.22],[.28,.44,.66],[.82,.58,.22]]),c2:one([[.80,.3,.22],[.2,.48,.58],[.92,.90,.82],[.24,.52,.38]])})}});
     const tb=await fetch('/data/trees.bin'+Q).then(r=>r.arrayBuffer()),n=tb.byteLength/6,xy=new Int16Array(tb,0,n*2),ts=new Uint8Array(tb,n*4),cs=[];let key=null;
     for(let i=0;i<n;i++){const a=Math.floor(xy[i*2]/500),b=Math.floor(xy[i*2+1]/500),k=a*1e4+b;if(k!==key){key=k;cs.push({x:a*250+125,y:b*250+125,a:i,b:i})}cs[cs.length-1].b=i+1}
     trees={xy,ts,cells:cs};
     idx=await ask('idx');idx.forEach((c,i)=>cells.push({x:c[0],y:c[1],i,st:0,m:null}));
-    const g=await ask('graph');({E,P,W,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);
+    const g=await ask('graph');({E,P,W,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);RD.build(g);opt.onRoads?.(on);GT.solids(g.med,g.fen.f,g.rail);
+    for(const q of g.rail){let s=[q[0],q[1]],n=0;const add=()=>{if(s.length<4)return;const x=s[0]/10,y=s[1]/10,k=Math.floor(x/250)*1e4+Math.floor(y/250);(bank.get(k)??bank.set(k,{x:Math.floor(x/250)*250+125,y:Math.floor(y/250)*250+125,q:[],m:null}).get(k)).q.push(s)};for(let i=2;i<q.length;i+=2){n+=Math.hypot(q[i]-q[i-2],q[i+1]-q[i-1]);s.push(q[i],q[i+1]);if(n>1500){add();s=[q[i],q[i+1]];n=0}}add()}
+
     {const k=M.kit(),w=[.92,.92,.90];for(let i=0;i<sigP.length;i+=7){const a=sigP[i+2],c=Math.cos(a),s=Math.sin(a),hw=sigP[i+4]/2,o=sigP[i+6],bx=sigP[i]+s*o,by=sigP[i+1]-c*o,p=(u,v)=>[bx+c*u-s*v,by+s*u+c*v,.05];for(let v=-hw+.3;v<hw-.3;v+=.95)k.quad(p(-3.4,v),p(-.6,v),p(-.6,v+.5),p(-3.4,v+.5),w);const v0=sigP[i+5]?0:-hw+.2;k.quad(p(.5,v0),p(.85,v0),p(.85,hw-.2),p(.5,hw-.2),w)}for(let i=0;i<g.zb.length;i+=10)if(g.zb[i+9]){const[x,y,nx,ny,W0]=g.zb.slice(i,i+5),p=(u,v)=>[x+ny*u+nx*v,y-nx*u+ny*v,.05];for(let v=-W0/2+.3;v<W0/2-.3;v+=.95)k.quad(p(-1.4,v),p(1.4,v),p(1.4,v+.5),p(-1.4,v+.5),w)}cross=G(k.done(),1,{},sm(OBJ_V,`varying vec3 vW,vC;varying float vK,vLit;void main(){float a=.76*(1.-fogv(distance(vW,uCam)));gl_FragColor=vec4(vec3(mix(.32,.92,uDay))*a,a);}`,u,{...blend}));cross.m.renderOrder=-7;put(cross,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(cross)}
     {const md=g.med,k=M.kit();for(const[sty,w,...q]of md){const pts=[];for(let i=0;i<q.length;i+=2)pts.push([q[i]/10,q[i+1]/10]);M.median(k,pts,w/10,sty)}medM=G(k.done(),1,{},mat);put(medM,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(medM)}
     {const k=M.kit();fences(k,g.fen);fenM=G(k.done(),1,{},mat);put(fenM,0,0,0,0,1,0,0,1,[1,1,1],[1,1,1]);flush(fenM)}
@@ -694,17 +724,21 @@ export async function createLife(map,before,waterAfter,opt){
       treeAt[0]=1e9;map.triggerRepaint();
     },
     places(f){data=new Map(f.map(p=>[p.properties.id,p.properties]));signAt[0]=nearAt[0]=1e9},
-    set(o){on=o.on;opt.still=o.move===false;bldOn=o.b3d;SG.m.visible=o.places;opt.onBuildings?.(bldOk&&on);map.triggerRepaint()},
+    set(o){on=o.on;if(RD.ready())opt.onRoads?.(on);opt.still=o.move===false;bldOn=o.b3d;SG.m.visible=o.places;opt.onBuildings?.(bldOk&&on);map.triggerRepaint()},
     quality(k){auto=k==='auto';setQ(k==='low'?0:k==='medium'?1:k==='high'?2:small?1:2)},
     audit:()=>audit(),
     street(lng,lat){if(!N)return null;const[x,y]=toXY(lng,lat);let b=null;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const nm=names[E[e*7+6]];if(!nm)continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5]-1;k++){const A=(st+k)*4,vx=P[A+4]-P[A],vy=P[A+5]-P[A+1],t=Math.max(0,Math.min(1,((x-P[A])*vx+(y-P[A+1])*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(P[A]+vx*t-x,P[A+1]+vy*t-y);if(!b||d<b.d)b={d,name:nm}}}return b},
     ride:{ready:()=>!!N,input,active:()=>!!me,
-      start(lng,lat,cb){const[x,y]=toXY(lng,lat);let b=[1e9];for(let r=1;r<8&&b[0]>1e8;r+=2)for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const f=E[e*7+3],c=E[e*7+2];if(!(f&2)||c>7||nc[e])continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5];k++){const d=Math.hypot(P[(st+k)*4]-x,P[(st+k)*4+1]-y)+(c>6?18:c>5?9:0);if(d<b[0])b=[d,e,P[(st+k)*4+3]]}}
-        if(b[0]>1e8)return false;const e=b[1];me={me:true,e,k:0,s:b[2],dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=0;map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
-      turn(d){if(me)me.want=me.want===d?0:d},view(){if(me){const c=me.pitch===80;me.pitch=c?66:80;me.zoom+=c?-1.3:1.3}},
-      stop(){if(!me)return null;const p=toLL(me.x,me.y),b=90-me.ch*180/Math.PI;me=null;onRide=null;map.setCenterClampedToGround?.(true);return{lng:p[0],lat:p[1],bearing:b}}},
+      start(lng,lat,cb){const[x,y]=toXY(lng,lat),b=snap(x,y);if(!b)return false;const e=b.e;me={me:true,e,k:0,s:b.s,dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,yaw:0,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=input.turn=input.run=input.jump=0;GT.start(me);map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
+      act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
+      // bật tắt tự chạy theo đường
+      auto(){if(!me||me.walk)return false;if(me.free){const b=snap(me.x,me.y);if(!b)return false;at(me,b.e,b.s);me.e=b.e;me.s=b.s;me.k=0;me.dir=Math.cos(me.h)*me.dx+Math.sin(me.h)*me.dy<0?-me.dir:me.dir;if(!can(me.e,me.dir))me.dir*=-1;me.v=Math.max(0,me.v);me.want=0;me.hold=false;me.free=false}else{me.free=true;me.vx=Math.cos(me.h)*me.v;me.vy=Math.sin(me.h)*me.v}return true},
+      turn(d){if(me)me.want=me.want===d?0:d},view(){if(!me)return;me.fp=!me.fp;me.yaw=0;me.fpp=83.5},
+      // kéo để nhìn quanh nhân vật, cuộn hoặc chụm để lại gần, ra xa
+      look(dx,dy){if(!me?.walk)return;me.yaw=Math.atan2(Math.sin(me.yaw+dx),Math.cos(me.yaw+dx));if(me.fp)me.fpp=Math.max(50,Math.min(84,me.fpp+dy));else me.pitch=Math.max(35,Math.min(84,me.pitch+dy))},near(d){if(me?.walk)me.zoom=Math.max(19.5,Math.min(22.4,me.zoom+d))},
+      stop(){if(!me)return null;const p=toLL(me.x,me.y),b=90-me.ch*180/Math.PI;GT.stop();me=null;map.setVerticalFieldOfView(fov0);u.uMe.value.w=0;onRide=null;map.setCenterClampedToGround?.(true);return{lng:p[0],lat:p[1],bearing:b}}},
     sigAt:()=>sigP,
-    info:()=>({cam:u.uCam.value.toArray().map(v=>+v.toFixed(1)),me:me&&[me.x,me.y,me.z,me.h].map(v=>+v.toFixed(1)),fps:Math.round(fps),q,on,bldOk,agents:A.filter(a=>a.on).length,people:A.filter(a=>a.on&&a.foot).length,cells:cells.filter(c=>c.st===2).length,visibleCells:cells.filter(c=>c.m&&c.m.visible).length,visibleLandmarks:LM.filter(l=>l.m.visible).length+glbMgr.countVisible(),calls:R?.info.render}),
+    info:()=>({cam:u.uCam.value.toArray().map(v=>+v.toFixed(1)),me:me&&[me.x,me.y,me.z,me.h].map(v=>+v.toFixed(1)),fps:Math.round(fps),q,on,bldOk,agents:A.filter(a=>a.on).length,people:A.filter(a=>a.on&&a.foot).length,cells:cells.filter(c=>c.st===2).length,visibleCells:cells.filter(c=>c.m&&c.m.visible).length,visibleLandmarks:LM.filter(l=>l.m.visible).length+glbMgr.countVisible(),calls:R?.info.render,street:ST.info()}),
     reattach:put2,kill(){dead=true;cancelAnimationFrame(raf);wk.terminate()}
   };
   return api;
