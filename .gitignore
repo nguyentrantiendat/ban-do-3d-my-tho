@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+data/
+public/js/
+worker-configuration.d.ts
+apps-script/Secret.js

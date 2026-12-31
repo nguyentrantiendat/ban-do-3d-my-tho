@@ -1,0 +1,30 @@
+// Kiểm tra API trên máy chủ thử: node tools/test_api.mjs <thư mục --persist-to>
+import fs from 'node:fs';import assert from 'node:assert/strict';import crypto from 'node:crypto';import{execFileSync}from'node:child_process';
+const U='http://localhost:8787',V=Object.fromEntries(fs.readFileSync('.dev.vars','utf8').trim().split('\n').map(l=>l.trim().split(/=(.*)/s).slice(0,2)));
+const SUPER='vyle.18042000@gmail.com',sql=q=>JSON.parse(execFileSync('node',['node_modules/wrangler/bin/wrangler.js','d1','execute','my-tho-3d','--local','--persist-to',process.argv[2],'--json','--command',q],{encoding:'utf8',stdio:['ignore','pipe','ignore']}))[0].results;
+const mac=s=>crypto.createHmac('sha256',V.SESSION_SECRET).update(s).digest('hex');
+let ck='',ip=0;const c=async(m,p,b,h={})=>{const r=await fetch(U+'/api/'+p,{method:m,headers:{origin:U,cookie:ck,'content-type':'application/json',...h},body:b&&JSON.stringify(b)});return{s:r.status,j:await r.json(),k:r.headers.get('set-cookie')}};
+const sid=(e,exp=Date.now()+1e6)=>{const w=encodeURIComponent(e).replaceAll('.','*');return`sid=${w}.${exp}.${mac(`sid.${w}.${exp}`)}`};
+const id=crypto.randomUUID(),P={name:'Thử nghiệm',lng:106.36,lat:10.355,cat:'food',note:'ghi chú'},A='phu.ta@example.com';
+sql("DELETE FROM login_codes");sql("DELETE FROM admins");
+assert.equal((await c('PUT','places/'+id,P)).s,401);
+assert.equal((await c('POST','login/code',{email:'nguoi.la@example.com'})).s,200);assert.equal(sql('SELECT * FROM login_codes').length,0);
+assert.equal((await c('POST','login/code',{email:SUPER.toUpperCase()})).s,200);assert.equal((await c('POST','login/code',{email:SUPER})).s,429);
+const hash=sql('SELECT hash FROM login_codes')[0].hash;let code;for(let i=0;i<1e6;i++){const s=String(i).padStart(6,'0');if(mac(`otp.${SUPER}.${s}`)===hash){code=s;break}}
+assert.equal((await c('POST','login/verify',{email:SUPER,code:code==='000000'?'111111':'000000'})).s,401);
+let r=await c('POST','login/verify',{email:SUPER,code});assert.equal(r.s,200);assert.equal(r.j.user.role,'super');assert.match(r.k,/HttpOnly; SameSite=Strict/);ck=r.k.split(';')[0];
+assert.equal((await c('POST','login/verify',{email:SUPER,code})).s,401,'mã chỉ dùng một lần');
+assert.equal((await c('GET','config')).j.user.role,'super');
+assert.equal((await c('POST','admins',{email:A})).s,200);assert.equal((await c('POST','admins',{email:SUPER})).s,400);
+const sup=ck;ck=sid(A);assert.equal((await c('GET','config')).j.user.role,'admin');for(const[m,p]of[['GET','admins'],['PUT','config'],['POST','osm']])assert.equal((await c(m,p,m==='GET'?undefined:{})).s,403);
+assert.equal((await c('PUT','places/'+id,P,{origin:'https://evil.example'})).s,403);
+for(const x of[{name:''},{lng:1},{web:'javascript:alert(1)'}])assert.equal((await c('PUT','places/'+id,{...P,...x})).s,400);
+assert.equal((await c('PUT','places/'+id,P)).s,200);assert.equal((await c('GET','places')).j.find(x=>x.id===id).updated_by,A);
+const ph=ck;ck=sup;await c('DELETE','admins',{email:A});ck=ph;assert.equal((await c('PUT','places/'+id,P)).s,401,'gỡ quyền có hiệu lực ngay');
+ck=sid(SUPER,Date.now()-1);assert.equal((await c('GET','admins')).s,401);ck=sup.slice(0,-2)+'00';assert.equal((await c('GET','admins')).s,401);ck=sup;
+assert.equal((await c('PUT','places/'+id,{...P,hidden:1,base_id:'x1'})).s,200);ck='';assert.deepEqual((await c('GET','places')).j.find(x=>x.id===id),{id,base_id:'x1',hidden:1});
+assert.equal((await c('GET','sync')).s,401);const K={authorization:'Bearer '+V.SYNC_KEY};
+assert.equal((await c('POST','sync',{rows:[{...P,id,name:'Từ Sheet',hidden:''}]},K)).s,200);assert.equal((await c('GET','sync',null,K)).j.rows.find(x=>x.id===id).name,'Từ Sheet');
+ck=sup;assert.equal((await c('DELETE','places/'+id)).s,200);assert(!(await c('GET','places')).j.some(x=>x.id===id));
+r=await c('POST','osm',{});assert.equal(r.s,200,JSON.stringify(r.j));const o=(await c('GET','osm')).j;assert(o.rows.length>=100);console.log('OSM:',o.rows.length,'địa điểm, ví dụ',o.rows[0].slice(0,7));
+sql(`DELETE FROM places WHERE id='${id}'`);console.log('API: mọi kiểm tra đều đạt');

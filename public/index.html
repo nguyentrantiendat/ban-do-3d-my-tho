@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mỹ Tho 3D — Bản đồ kiến trúc &amp; đô thị thực tế</title>
+<meta name="description" content="Bản đồ 3D chân thực năm phường Mỹ Tho, Đạo Thạnh, Mỹ Phong, Thới Sơn, Trung An, tỉnh Đồng Tháp.">
+<meta name="theme-color" content="#0e5b7a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%230c4a6e'/%3E%3Cstop offset='1' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M6 21l6-3v-6l4-2.5L20 12v6l6 3-10 5z' fill='%23f5c451'/%3E%3C/svg%3E">
+<link rel="modulepreload" href="/vendor/maplibre-gl.mjs">
+<link rel="preload" href="/vendor/fonts/be-vietnam-pro-vietnamese-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/vendor/fonts/be-vietnam-pro-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/vendor/maplibre-gl.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="stage" aria-label="Bản đồ 3D Mỹ Tho"><div id="map-open"></div><div id="map-google" hidden></div></main>
+<section id="panel" aria-label="Tìm kiếm và thông tin">
+  <header id="bar">
+    <form id="search" role="search">
+      <button type="button" id="back" class="ic" aria-label="Quay lại" hidden></button>
+      <input id="q" type="search" autocomplete="off" placeholder="Tìm địa điểm Mỹ Tho…" aria-label="Tìm địa điểm">
+      <button class="ic" id="go" aria-label="Tìm"></button>
+      <button type="button" class="ic accent" id="dir" aria-label="Chỉ đường"></button>
+      <button type="button" class="ic" id="hide" aria-label="Thu gọn bảng" title="Thu gọn bảng"></button>
+    </form>
+  </header>
+  <div id="body"></div>
+</section>
+<button type="button" id="unhide" aria-label="Mở bảng khám phá"></button>
+<nav id="chips" aria-label="Loại địa điểm"></nav>
+<div id="tools" role="toolbar" aria-label="Điều khiển bản đồ"></div>
+<div id="dock"><section id="sky" aria-label="Mô phỏng ánh sáng ngày và đêm"></section><button type="button" id="go-ride" hidden></button></div>
+<section id="ride" aria-label="Chạy xe 3D" hidden></section>
+<div id="menu" role="menu" hidden></div>
+<div id="hint" role="status" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="dlg"></dialog>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

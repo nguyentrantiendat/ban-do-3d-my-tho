@@ -1,0 +1,22 @@
+{
+  "name": "ban-do-3d-my-tho",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "types": "wrangler types",
+    "check": "wrangler types && tsc --noEmit",
+    "dev": "npm run build && wrangler d1 migrations apply my-tho-3d --local && wrangler dev",
+    "deploy": "npm run build && wrangler deploy && cd pages && wrangler pages deploy --branch main --commit-dirty=true"
+  },
+  "devDependencies": {
+    "deck.gl": "^10.0.0",
+    "esbuild": "^0.28.2",
+    "maplibre-gl": "^6.23.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.177.0"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  }
+}

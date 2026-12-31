@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ban-do-3d-my-tho",
+  "account_id": "f74a00ea1346a0a8870609ea4b7e3fb6",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-30",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/", "/index.html"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "my-tho-3d", "database_id": "ae998946-02e6-4e4d-925f-17e25de9d796", "migrations_dir": "migrations" }],
+  "ratelimits": [{ "name": "LOGIN_LIMIT", "namespace_id": "180421", "simple": { "limit": 8, "period": 60 } }],
+  // 15 phút: gửi lại sang Google Sheet những thay đổi còn chờ. Ngày 15 và 29, 2 giờ sáng giờ Việt Nam: tải địa điểm mới từ OpenStreetMap
+  "triggers": { "crons": ["*/15 * * * *", "0 19 14,28 * *"] },
+  "vars": { "SUPER_ADMIN": "vyle.18042000@gmail.com" },
+  "secrets": { "required": ["SESSION_SECRET", "SYNC_KEY", "SHEET_URL"] },
+  "observability": { "enabled": true, "traces": { "enabled": true } }
+}

@@ -1,0 +1,195 @@
+{
+ "kinds": {
+  "restaurant": [
+   "food",
+   "Nhà hàng"
+  ],
+  "cafe": [
+   "cafe",
+   "Quán cà phê"
+  ],
+  "fast_food": [
+   "food",
+   "Thức ăn nhanh"
+  ],
+  "food_court": [
+   "food",
+   "Khu ẩm thực"
+  ],
+  "pub": [
+   "food",
+   "Quán bia"
+  ],
+  "bar": [
+   "food",
+   "Quán bar"
+  ],
+  "hotel": [
+   "stay",
+   "Khách sạn"
+  ],
+  "hostel": [
+   "stay",
+   "Nhà trọ"
+  ],
+  "guest_house": [
+   "stay",
+   "Homestay"
+  ],
+  "bank": [
+   "bank",
+   "Ngân hàng"
+  ],
+  "atm": [
+   "bank",
+   "ATM"
+  ],
+  "fuel": [
+   "transport",
+   "Trạm xăng"
+  ],
+  "hospital": [
+   "health",
+   "Bệnh viện"
+  ],
+  "school": [
+   "edu",
+   "Trường học"
+  ],
+  "kindergarten": [
+   "edu",
+   "Trường mầm non"
+  ],
+  "childcare": [
+   "edu",
+   "Trường mầm non"
+  ],
+  "college": [
+   "edu",
+   "Trường cao đẳng"
+  ],
+  "university": [
+   "edu",
+   "Trường đại học"
+  ],
+  "language_school": [
+   "edu",
+   "Trung tâm ngoại ngữ"
+  ],
+  "library": [
+   "edu",
+   "Thư viện"
+  ],
+  "marketplace": [
+   "shop",
+   "Chợ"
+  ],
+  "supermarket": [
+   "shop",
+   "Siêu thị"
+  ],
+  "mall": [
+   "shop",
+   "Trung tâm thương mại"
+  ],
+  "place_of_worship": [
+   "worship",
+   "Cơ sở tôn giáo"
+  ],
+  "museum": [
+   "sight",
+   "Bảo tàng"
+  ],
+  "attraction": [
+   "sight",
+   "Điểm tham quan"
+  ],
+  "viewpoint": [
+   "sight",
+   "Điểm tham quan"
+  ],
+  "memorial": [
+   "sight",
+   "Tượng đài, tưởng niệm"
+  ],
+  "artwork": [
+   "sight",
+   "Tượng"
+  ],
+  "park": [
+   "nature",
+   "Công viên"
+  ],
+  "police": [
+   "gov",
+   "Công an"
+  ],
+  "post_office": [
+   "gov",
+   "Bưu điện"
+  ],
+  "townhall": [
+   "gov",
+   "Ủy ban nhân dân"
+  ],
+  "courthouse": [
+   "gov",
+   "Tòa án"
+  ],
+  "government": [
+   "gov",
+   "Cơ quan nhà nước"
+  ],
+  "conference_centre": [
+   "gov",
+   "Trung tâm hội nghị"
+  ],
+  "community_centre": [
+   "gov",
+   "Trung tâm cộng đồng"
+  ],
+  "social_facility": [
+   "gov",
+   "Cơ sở xã hội"
+  ],
+  "theatre": [
+   "fun",
+   "Nhà hát"
+  ],
+  "cinema": [
+   "fun",
+   "Rạp phim"
+  ],
+  "sports_centre": [
+   "fun",
+   "Trung tâm thể thao"
+  ],
+  "casino": [
+   "fun",
+   "Giải trí"
+  ],
+  "studio": [
+   "gov",
+   "Đài phát thanh, truyền hình"
+  ],
+  "bus_station": [
+   "transport",
+   "Bến xe"
+  ],
+  "ferry_terminal": [
+   "transport",
+   "Bến đò"
+  ]
+ },
+ "skip": [
+  "n4432269695",
+  "n4471377890",
+  "n4532459294",
+  "n4532521389",
+  "n4681992091",
+  "n4758806821",
+  "n4860811623",
+  "n5661406822",
+  "n6255158786"
+ ]
+}
