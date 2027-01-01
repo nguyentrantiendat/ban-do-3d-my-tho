@@ -92,8 +92,8 @@ export async function createOpen(el,cb,view,layers,min){
   const refresh=()=>{
     for(const[k,v]of Object.entries(CATS))if(!map.hasImage(k))map.addImage(k,iconImg(v[1],v[2]),{pixelRatio:1});
     map.getSource('places')?.setData(data);map.getSource('route')?.setData(routes);show();if(sel)map.setFeatureState({source:'wards',id:sel},{sel:true})};
-  // Nhìn gần (từ zoom 16.4) thì roads.js vẽ mặt đường 3D và vạch kẻ, nên ẩn các lớp chi tiết bó vỉa/viền/vạch sơn nền để không chồng hai lần
-  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);for(const y of map.getStyle().layers)if(/^(m-|r-(sec|big)-b$|r-(ter|sec|big)-k$)/.test(y.id)){const m=zmin[y.id]??=y.minzoom??0;map.setLayerZoomRange(y.id,paved?Math.min(m,16.3):m,paved?16.4:24)}v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
+  // Nhìn gần (từ zoom 17.0) thì roads.js vẽ mặt đường 3D chi tiết, ẩn toàn bộ lớp r-*, m-* của MapLibre để KHÔNG vẽ chồng 2 lần!
+  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);for(const y of map.getStyle().layers)if(/^(m-|r-)/.test(y.id)){const m=zmin[y.id]??=y.minzoom??0;map.setLayerZoomRange(y.id,paved?Math.min(m,16.95):m,paved?17.05:24)}v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
   map.on('style.load',refresh);
   map.on('error',e=>console.warn('map',e.error?.message));
   const stop=()=>{if(spin){cancelAnimationFrame(spin);spin=0;cb.spin?.(false)}};

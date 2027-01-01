@@ -1,6 +1,6 @@
 // Mặt đường nhìn gần: nhựa có cốt liệu, vết vá, vệt bánh xe; hẻm đổ bê tông; vạch kẻ kiểu Việt Nam (tim vàng cho đường hai chiều, phân làn trắng nét đứt, mép trắng liền), bó vỉa và vỉa hè lát gạch.
 // Hình dáng và bề rộng lấy từ mạng đường thật, trùng với phần va chạm và dòng xe.
-import {BufferAttribute,BufferGeometry,Group,Mesh,Sphere,Vector3} from 'three';
+import {BufferAttribute,BufferGeometry,FrontSide,Group,Mesh,Sphere,Vector3} from 'three';
 const HE=2.2,RV=`attribute vec4 aR,aQ;varying vec3 vW;varying vec4 vR,vQ;void main(){vW=position;vR=aR;vQ=aQ;gl_Position=projectionMatrix*vec4(position,1.);}`;
 // vR: lệch ngang (m), quãng dọc (m), nửa bề rộng, dài đoạn · vQ: cấp + ngẫu nhiên, một chiều, bán kính nút đầu, nút cuối
 const COM=`varying vec3 vW;varying vec4 vR,vQ;
@@ -8,33 +8,33 @@ float ln(float d,float w,float a){return 1.-smoothstep(w-a,w+a,abs(d));}
 void out4(vec3 c,float rough){vec3 o=tone(litPBR(c,vec3(0.,0.,1.),vW,rough,1.)+toLin(c)*vec3(.09,.10,.13)*(1.-uDay));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 const ROAD=COM+`
 void main(){
- float D=distance(vW,uCam),near=1.-smoothstep(18.,70.,D),mid=1.-smoothstep(60.,260.,D),aa=clamp(D*.0016,.012,.35);
+ float D=distance(vW,uCam),near=1.-smoothstep(18.,58.,D),mid=1.-smoothstep(55.,210.,D),aa=clamp(D*.0016,.012,.35);
  float cl=floor(vQ.x),rnd=fract(vQ.x),u=vR.x,s=vR.y,hw=vR.z,L=vR.w,e=hw-abs(u);vec2 p=vW.xy;
  bool con=cl>7.5||(cl>5.5&&rnd>.45);
- float big=ns(p*.07)*.6+ns(p*.31)*.4,gr=h2(floor(p*46.))*.6+h2(floor(p*97.))*.4,dust=smoothstep(.9,0.,e)*(.55+.45*ns(p*1.7));
+ float big=ns(p*.09),gr=near>.01?(h2(floor(p*46.))*.6+h2(floor(p*97.))*.4):.5,dust=smoothstep(.9,0.,e)*(.65+.35*big);
  vec3 c;float rough=.86;
- if(con){ // hẻm bê tông: tấm 4 m, khe co giãn, ố nước
+ if(con){ // hẻm bê tông: tấm 4 m, khe co giãn
   c=mix(vec3(.60,.585,.55),vec3(.70,.685,.645),big);c*=1.+(gr-.5)*.13*near;
   float n=max(1.,floor(L/4.+.5)),q=s/L*n,j=min(fract(q),1.-fract(q))*L/n;c*=1.-.33*ln(j,.018,aa)*mid*step(1.,L);
-  c*=1.-.13*smoothstep(.52,.78,ns(p*.8+4.));c=mix(c,vec3(.40,.41,.36),smoothstep(.45,0.,e)*.45);
+  c=mix(c,vec3(.40,.41,.36),smoothstep(.45,0.,e)*.45);
  }else{
   float old=cl>4.5?.07:0.;c=mix(vec3(.365,.37,.375),vec3(.435,.435,.43),big)+old*.6;
-  c*=1.+(gr-.5)*mix(.03,.26,near);
-  // vệt bánh xe mòn bóng và vệt dầu giữa làn
-  float lane=hw>3.?hw*.5:hw*.0,lu=abs(abs(u)-lane);c*=1.+.05*ln(lu-.78,.28,.3)*mid-.05*ln(lu,.24,.35)*ns(vec2(s*.23,u))*mid;
-  // miếng vá nhựa mới
-  vec2 g=vec2(floor(s/9.),floor((u+hw)/2.6)),f=vec2(fract(s/9.)*9.,fract((u+hw)/2.6)*2.6);float h=h2(g+floor(rnd*91.)+cl);
-  if(h>.86&&e>.2){vec2 sz=vec2(1.2+h2(g+3.)*4.,.8+h2(g+5.)*1.2);vec2 b=step(vec2(.5,.2),f)*step(f,sz+vec2(.5,.2));float in_=b.x*b.y;c=mix(c,vec3(.33,.335,.34)*(1.+(gr-.5)*.3*near),in_*.6);}
-  // vết nứt chân chim
-  float k=abs(ns(p*.55+7.)-.5)+.35*abs(ns(p*2.3)-.5);c*=1.-.24*(1.-smoothstep(.004,.022,k))*near*step(.42,ns(p*.045+2.));
-  c=mix(c,vec3(.56,.53,.47),dust*.35);
-  // nắp hố ga
-  if(cl>2.5){float q=mod(s+rnd*40.,42.)-21.;float r=length(vec2(q,u-hw*.55));if(r<.42&&L>12.){float ring=ln(r-.36,.035,.02);c=mix(vec3(.20,.195,.19),vec3(.33,.32,.30),ring+.35*step(.5,fract(p.x*7.))*near);}}
+  c*=1.+(gr-.5)*mix(.03,.24,near);
+  if(mid>.01){
+   float lane=hw>3.?hw*.5:0.,lu=abs(abs(u)-lane);c*=1.+.05*ln(lu-.78,.28,.3)*mid-.04*ln(lu,.24,.35)*mid;
+  }
+  if(near>.01){
+   vec2 g=vec2(floor(s/9.),floor((u+hw)/2.6)),f=vec2(fract(s/9.)*9.,fract((u+hw)/2.6)*2.6);float h=h2(g+floor(rnd*91.)+cl);
+   if(h>.86&&e>.2){vec2 sz=vec2(1.2+h2(g+3.)*4.,.8+h2(g+5.)*1.2);vec2 b=step(vec2(.5,.2),f)*step(f,sz+vec2(.5,.2));c=mix(c,vec3(.33,.335,.34)*(1.+(gr-.5)*.28),b.x*b.y*.58*near);}
+   float k=abs(ns(p*.55+7.)-.5);c*=1.-.22*(1.-smoothstep(.004,.022,k))*near;
+   if(cl>2.5&&L>12.){float q=mod(s+rnd*40.,42.)-21.;float r=length(vec2(q,u-hw*.55));if(r<.42){float ring=ln(r-.36,.035,.02);c=mix(vec3(.20,.195,.19),vec3(.33,.32,.30),ring+.35*step(.5,fract(p.x*7.)));}}
+  }
+  c=mix(c,vec3(.56,.53,.47),dust*.32);
   // vạch sơn, bỏ trống trong lòng nút giao
-  float en=min(s-vQ.z,L-s-vQ.w),ok=step(0.,en),wear=mix(1.,.55+.45*smoothstep(.22,.55,ns(p*2.6)+.25*gr),mid),m=0.;vec3 paint=vec3(.90,.90,.87),yel=vec3(.93,.70,.16);
-  float per=L/max(1.,floor(L/6.+.5)),da=smoothstep(0.,.06,fract(s/per)-.0)*step(fract(s/per),.42);
+  float en=min(s-vQ.z,L-s-vQ.w),ok=step(0.,en),wear=mix(1.,.72+.28*big,mid),m=0.;vec3 paint=vec3(.90,.90,.87),yel=vec3(.93,.70,.16);
+  float per=L/max(1.,floor(L/6.+.5)),da=smoothstep(0.,.06,fract(s/per))*step(fract(s/per),.42);
   if(cl<5.5&&L>3.){
-   if(vQ.y<.5){float so=1.-step(16.,en)*step(1.,vQ.z+vQ.w);float mm=ln(u,.075,aa)*(vQ.z+vQ.w>.5&&en<16.?1.:da)*ok*wear;c=mix(c,yel,mm*.92);
+   if(vQ.y<.5){float mm=ln(u,.075,aa)*(vQ.z+vQ.w>.5&&en<16.?1.:da)*ok*wear;c=mix(c,yel,mm*.92);
     if(hw>4.2){m=max(m,ln(abs(u)-hw*.52,.065,aa)*da);}}
    else m=max(m,ln(u,.07,aa)*da);
    if(cl<3.5)m=max(m,ln(e-.32,.075,aa));
@@ -58,7 +58,7 @@ void main(){
 }`;
 export function createRoads({front,sm,u,frustum}){
   const group=new Group;group.visible=false;front.add(group);const tiles=[],ball=new Sphere;
-  const opt={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,transparent:false,depthWrite:false},mR=sm(RV,ROAD,u,opt),mW=sm(RV,WALK,u,opt),mB=sm(RV,ROAD,u,{...opt,depthWrite:true});
+  const opt={polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,transparent:false,depthWrite:false,side:FrontSide},mR=sm(RV,ROAD,u,opt),mW=sm(RV,WALK,u,opt),mB=sm(RV,ROAD,u,{...opt,depthWrite:true});
   function build({E,P,W,N,own,pave}){const div=new Set(own);
     const n=E.length/7,deg=new Uint8Array(N.length/2),wid=new Float32Array(N.length/2),wa=new Float32Array(N.length/2),zz=new Float32Array(N.length/2);
     for(let e=0;e<n;e++){const c=E[e*7+2],st=E[e*7+4],ct=E[e*7+5];for(const[v,z]of[[E[e*7],P[st*4+2]],[E[e*7+1],P[(st+ct-1)*4+2]]]){if(c<6)deg[v]++;if(W[c]/2>wid[v]&&c<10)wid[v]=W[c]/2;if(c<6)wa[v]=Math.max(wa[v],W[c]/2);zz[v]=z}}
@@ -83,5 +83,5 @@ export function createRoads({front,sm,u,frustum}){
     // dựng dần theo ô gần người xem để không khựng máy
     for(const t of T.values())tiles.push({x:t.x*1e3+500,y:t.y*1e3+500,make(){this.m=[mesh(t,t.w,t.dw,true),mesh(t,t.r,t.dr,false),mesh(t,t.b,[],false,true)].filter(Boolean)},m:null});
   }
-  return{build,ready:()=>tiles.length>0,update(x,y,zoom){group.visible=zoom>16.25&&tiles.length>0;if(!group.visible)return;let b=null,bd=1700;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1100;const v=d<3400&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(d<bd){bd=d;b=t}}b?.make()}};
+  return{build,ready:()=>tiles.length>0,update(x,y,zoom,paused=false){group.visible=zoom>17.0&&tiles.length>0;if(!group.visible)return;let b=null,bd=1500;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1100;const v=d<2400&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(!paused&&d<bd){bd=d;b=t}}b?.make()}};
 }

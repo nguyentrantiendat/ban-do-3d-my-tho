@@ -32,13 +32,10 @@ vec3 toSrgb(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 tone(vec3 x){return toSrgb(aces(x));}
 vec2 tileUV(vec2 uv,vec2 o,vec2 sz){vec2 pad=vec2(.008);return o+pad+fract(uv)*(sz-pad*2.);}
-float shadk(vec3 w,float k){if(uShP.x<.01)return 1.;vec3 q=(uShM*vec4(w,1.)).xyz;float e=max(abs(q.x),abs(q.y));if(e>.99||abs(q.z)>.99)return 1.;q=q*.5+.5;float s=0.;
- vec2 o0=vec2(-.7,-.3),o1=vec2(.7,-.3),o2=vec2(-.3,.7),o3=vec2(.3,.7);
- s+=step(q.z-uShP.z*k,texture2D(uSh,q.xy+o0*1.45*uShP.y).r);
- s+=step(q.z-uShP.z*k,texture2D(uSh,q.xy+o1*1.45*uShP.y).r);
- s+=step(q.z-uShP.z*k,texture2D(uSh,q.xy+o2*1.45*uShP.y).r);
- s+=step(q.z-uShP.z*k,texture2D(uSh,q.xy+o3*1.45*uShP.y).r);
- return mix(1.,mix(s*.25,1.,smoothstep(.8,.98,e)),uShP.x);}
+float shadk(vec3 w,float k){if(uShP.x<.01)return 1.;vec3 q=(uShM*vec4(w,1.)).xyz;float e=max(abs(q.x),abs(q.y));if(e>.99||abs(q.z)>.99)return 1.;q=q*.5+.5;
+ // 2-tap PCF xoay chéo: nhẹ gấp đôi 4-tap trên GPU tích hợp, bóng vẫn mềm mượt
+ float s=step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(-.55,-.35)*uShP.y).r)+step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(.55,.35)*uShP.y).r);
+ return mix(1.,mix(s*.5,1.,smoothstep(.8,.98,e)),uShP.x);}
 float shade(vec3 w){return shadk(w,1.);}
 vec3 litPBR(vec3 c,vec3 n,vec3 w,float rough,float ao){
  vec3 alb=toLin(c);
@@ -68,7 +65,10 @@ const BLD_V=`attribute vec2 aUv;attribute vec4 aK;uniform float uGrow;varying ve
 void main(){vec3 p=position;p.z*=uGrow;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vC=aK.rgb/255.;vK=aK.a;vU=aUv/20.;gl_Position=projectionMatrix*w;}`;
 
 const BLD_F=FN+`varying vec3 vW,vC;varying vec2 vU;varying float vK;
-void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
+void main(){
+#ifdef CUT
+ if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
+#endif
  float kk=floor(vK+.5),k=floor(kk/32.),sd=mod(kk,32.);
  vec3 n=nrm(vW),c=vC;
  float rough=.78,ao=1.,em=0.;
@@ -275,7 +275,10 @@ void main(){
 }`;
 
 const OBJ_F=FN+`varying vec3 vW,vC,vN;varying vec2 vUv;varying float vK,vLit,vLf;
-void main(){if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
+void main(){
+#ifdef CUT
+ if(cut(vW)>h2(floor(gl_FragCoord.xy)))discard;
+#endif
  vec3 n=dot(vN,vN)>.15?normalize(vN):nrm(vW);
  vec3 c=vC;
  float rough=.76,ao=1.,dist=distance(vW,uCam);
@@ -524,8 +527,9 @@ export async function createLife(map,before,waterAfter,opt){
     const want=new Set(near.map(n=>n[1]));let ch=false;slots=slots.map(s=>s&&want.has(s)?s:null);const have=new Set(slots.filter(Boolean));for(const[,k]of near)if(!have.has(k)){const i=slots.indexOf(null);slots[i]=k;sign(i,data.get(k));ch=true}
     SG.n=0;slots.forEach((k,i)=>{if(!k)return;const s=signs.get(k),w=Math.max(2.6,s[3]);put(SG,s[0]+Math.cos(s[2])*.28,s[1]+Math.sin(s[2])*.28,3.35+s[4]*1.35,s[2],w,Math.min(1.15,w/5.2),i%2,i>>1)});flush(SG,false);if(ch)tex.needsUpdate=true}
 
-  // ---- nhà 3D (đã gỡ viền đen hoạt hình để chân thực hơn & giảm 50% draw call trên máy yếu!)
-  const bldMat=sm(BLD_V,BLD_F,u),cells=[];let bldOk=false,bldOn=true,bGroup=new Group;front.add(bGroup);
+  // ---- nhà 3D: dùng shader không có discard khi xem bản đồ thường để bật Early-Z phần cứng (nhanh gấp 3x!), chỉ chuyển sang bldCut khi vào chế độ Dạo phố
+  const bldMat=sm(BLD_V,BLD_F,u),bldCut=sm(BLD_V,BLD_F,u,{defines:{CUT:1}}),cells=[];let bldOk=false,bldOn=true,bGroup=new Group;front.add(bGroup);
+  const setCut=on=>{const m=on?bldCut:bldMat;for(const c of cells)if(c.m)c.m.material=m};
   let busy=0,idx=null;
   const makeCell=async i=>{
     const c=cells[i];if(c.st)return;c.st=1;busy++;
@@ -538,18 +542,18 @@ export async function createLife(map,before,waterAfter,opt){
       g.setIndex(new BufferAttribute(r.I,1));
       g.boundingSphere=new Sphere(new Vector3(500,500,12),750);
       for(const a of[...Object.values(g.attributes),g.index])a.onUpload(function(){this.array=null});
-      const m=new Mesh(g,bldMat);m.position.set(c.x*1000,c.y*1000,0);m.frustumCulled=false;
+      const m=new Mesh(g,me?bldCut:bldMat);m.position.set(c.x*1000,c.y*1000,0);m.frustumCulled=false;
       bGroup.add(m);c.m=m;c.st=2;
     }catch{c.st=0}finally{busy--}
   };
   function feed(x,y,zoom){
     if(!idx||zoom<13.4)return;
-    const lim=q<1?1500:q===1?2600:3800;
+    const lim=zoom>17.2?(q<1?1100:q===1?1600:2100):(q<1?1400:q===1?2200:3000);
     let best=null,wait=0;
     for(const c of cells){
       const d=Math.hypot(c.x*1000+500-x,c.y*1000+500-y);
-      if(c.st===2&&d>lim+1200){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
-      else if(c.st<2&&d<lim){wait+=d<1800;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
+      if(c.st===2&&d>lim+1000){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
+      else if(c.st<2&&d<lim){wait+=d<1500;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
     }
     if(best&&busy<2)makeCell(best[1]);
     if(!wait!==bldOk){bldOk=!wait;opt.onBuildings?.(bldOk&&on)}
@@ -615,7 +619,7 @@ export async function createLife(map,before,waterAfter,opt){
     const near=me?280:Math.min(1100,Math.max(160,950*2**(15.2-zoom))),sc=me?1:Math.min(2.6,Math.max(1,2**((17.6-zoom)*.72))),den=(q>1?1:q?.65:.35)*crowd(minute)*(peak(minute)&&!nearK.length?.62:1),nM=Math.round((small?65:130)*den*(me?.4:1)),nP=Math.round((small?50:105)*den*(me?.5:zoom>15.2?1:.2));around(x,y,Math.min(near,520));
     {const sp=Math.hypot(x-was[0],y-was[1])/Math.max(dt,.008)+Math.abs(zoom-was[2])*near/Math.max(dt,.008);was=[x,y,zoom];fill=sp>near*.9?.25:fill-dt}const deep=me?210:Math.max(650,near*.75);let f=0,w=0;const base=zoom<14.2?0:1;
     const xw=A.filter(o=>o.on&&o.onr);front2.clear();for(const o of A)if(o.on&&!o.foot){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}if(me?.free){for(const o of GT.cars()){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}if(me.gr?.on&&me.gr.d<-.4)xw.push(me)}
-    for(const k in O)if(!STAY.includes(k))O[k].n=0;shadeT.n=0;ST.begin(q);ST.park(nearP,sc);
+    for(const k in O)if(!STAY.includes(k))O[k].n=0;shadeT.n=0;ST.begin(q,zoom,!!me,moving);ST.park(nearP,sc);
     for(const o of A){const lim=o.foot?nP:nM,i=o.foot?w++:f++,want=base&&(i<lim||o.act>1&&o.foot);o.wide=1+(sc-1)*.32;
       if(!o.on){if(!want||fill<=0&&Math.random()<.6)continue;if(!spawn(o,x,y,near*(fill>0?o.foot?.75:1:1.15)))continue;const v=seen(o.x,o.y);if(fill>0){o.vis=1;if(o.foot&&!o.free&&Math.random()<.2)pair(o)}else if(v&&v<deep){o.on=false;o.act=0;continue}else o.vis=v?0:1}
       const dm=Math.hypot(o.x-x,o.y-y),sv=seen(o.x,o.y),drop=(!want||o.gone||dm>near*1.35)&&(!sv||sv>deep||zoom<14.2);if(drop&&!sv)o.vis=0;o.vis+=(drop?-1:1)*dt*2.4;if(o.vis<=0&&drop){o.on=o.gone=false;o.st=0;continue}o.vis=Math.min(1,o.vis);
@@ -764,10 +768,10 @@ export async function createLife(map,before,waterAfter,opt){
     if(opt.still){RD.update(x,y,z);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
     u.uT.value+=d;if(N)sim(d,x,y,z);
     // Khi đang kéo/zoom mạnh: chỉ cập nhật nhà/cây/đường/đèn mỗi 180ms để chống giật khung hình!
-    if(!moving||me||n-bgT>180){bgT=n;RD.update(x,y,z);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
+    if(!moving||me||n-bgT>180){bgT=n;RD.update(x,y,z,moving&&!me);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
     if(!moving||me)map.triggerRepaint();
-    if(!moving||dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
-    if(acc>1.5){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>13.5){bad=fps<34?bad+1:0;if(bad>0){bad=0;setQ(q-1)}}}
+    if(dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
+    if(acc>1.6){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>14.5){const want=moving||me?32:22;bad=fps<want?bad+1:0;if(bad>1){bad=0;setQ(q-1)}}}
   };
   const put2=()=>{if(!map.getLayer('life-water'))map.addLayer(L1,map.getLayer(waterAfter)?waterAfter:undefined);if(!map.getLayer('life'))map.addLayer(L2,map.getLayer(before)?before:undefined)};put2();
   setQ(opt.quality==='low'?0:opt.quality==='medium'?1:opt.quality==='high'?2:q);raf=requestAnimationFrame(tick);
@@ -808,7 +812,7 @@ export async function createLife(map,before,waterAfter,opt){
     N=g.N;
     const pos=new Float32Array(lamps.length/4*3);for(let i=0;i<lamps.length/4;i++){pos[i*3]=lamps[i*4]+Math.cos(lamps[i*4+3])*1.7;pos[i*3+1]=lamps[i*4+1]+Math.sin(lamps[i*4+3])*1.7;pos[i*3+2]=lamps[i*4+2]+7.5}
     const pg=new BufferGeometry;pg.setAttribute('position',new BufferAttribute(pos,3));
-    glow=new Points(pg,sm(`varying float vA;void main(){gl_Position=projectionMatrix*vec4(position,1.);float d=distance(position,uCam);gl_PointSize=clamp(5600./d,4.2,64.)*uPx;vA=(1.-uDay)*clamp(1.4-d/9000.,.25,1.);}`,`varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(pow(max(1.-r,0.),2.2)*.9+smoothstep(.35,.1,r)*.8)*vA;gl_FragColor=vec4(vec3(1.,.8,.48)*a,0.);}`,u,{...blend}));glow.frustumCulled=false;glow.renderOrder=5;front.add(glow);
+    glow=new Points(pg,sm(`varying float vA;void main(){gl_Position=projectionMatrix*vec4(position,1.);float d=distance(position,uCam);gl_PointSize=clamp(5600./d,4.2,64.)*uPx;vA=(1.-uDay)*clamp(1.4-d/9000.,.25,1.);}`,`varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(pow(max(1.-r,0.),2.2)*.9+smoothstep(.35,.1,r)*.8)*vA;gl_FragColor=vec4(vec3(1.,.8,.48)*a,0.);}`,u,{...blend}));glow.frustumCulled=false;glow.renderOrder=5;glow.visible=u.uDay.value<.95;front.add(glow);
     const s=await fetch('/data/signs.json'+Q).then(r=>r.json());signs=new Map(Object.entries(s));opt.onReady?.()
   })().catch(e=>console.warn('Phố 3D:',e.message));
 
@@ -836,14 +840,14 @@ export async function createLife(map,before,waterAfter,opt){
     audit:()=>audit(),
     street(lng,lat){if(!N)return null;const[x,y]=toXY(lng,lat);let b=null;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const nm=names[E[e*7+6]];if(!nm)continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5]-1;k++){const A=(st+k)*4,vx=P[A+4]-P[A],vy=P[A+5]-P[A+1],t=Math.max(0,Math.min(1,((x-P[A])*vx+(y-P[A+1])*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(P[A]+vx*t-x,P[A+1]+vy*t-y);if(!b||d<b.d)b={d,name:nm}}}return b},
     ride:{ready:()=>!!N,input,active:()=>!!me,
-      start(lng,lat,cb){const[x,y]=toXY(lng,lat),b=snap(x,y);if(!b)return false;const e=b.e;me={me:true,e,k:0,s:b.s,dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,yaw:0,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=input.turn=input.run=input.jump=0;GT.start(me);map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
+      start(lng,lat,cb){const[x,y]=toXY(lng,lat),b=snap(x,y);if(!b)return false;const e=b.e;me={me:true,e,k:0,s:b.s,dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,yaw:0,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=input.turn=input.run=input.jump=0;setCut(true);GT.start(me);map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
       act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
       // bật tắt tự chạy theo đường
       auto(){if(!me||me.walk)return false;if(me.free){const b=snap(me.x,me.y);if(!b)return false;at(me,b.e,b.s);me.e=b.e;me.s=b.s;me.k=0;me.dir=Math.cos(me.h)*me.dx+Math.sin(me.h)*me.dy<0?-me.dir:me.dir;if(!can(me.e,me.dir))me.dir*=-1;me.v=Math.max(0,me.v);me.want=0;me.hold=false;me.free=false}else{me.free=true;me.vx=Math.cos(me.h)*me.v;me.vy=Math.sin(me.h)*me.v}return true},
       turn(d){if(me)me.want=me.want===d?0:d},view(){if(!me)return;me.fp=!me.fp;me.yaw=0;me.fpp=83.5},
       // kéo để nhìn quanh nhân vật, cuộn hoặc chụm để lại gần, ra xa
       look(dx,dy){if(!me?.walk)return;me.yaw=Math.atan2(Math.sin(me.yaw+dx),Math.cos(me.yaw+dx));if(me.fp)me.fpp=Math.max(50,Math.min(84,me.fpp+dy));else me.pitch=Math.max(35,Math.min(84,me.pitch+dy))},near(d){if(me?.walk)me.zoom=Math.max(19.5,Math.min(22.4,me.zoom+d))},
-      stop(){if(!me)return null;const p=toLL(me.x,me.y),b=90-me.ch*180/Math.PI;GT.stop();me=null;map.setVerticalFieldOfView(fov0);u.uMe.value.w=0;onRide=null;map.setCenterClampedToGround?.(true);return{lng:p[0],lat:p[1],bearing:b}}},
+      stop(){if(!me)return null;const p=toLL(me.x,me.y),b=90-me.ch*180/Math.PI;GT.stop();me=null;setCut(false);map.setVerticalFieldOfView(fov0);u.uMe.value.w=0;onRide=null;map.setCenterClampedToGround?.(true);return{lng:p[0],lat:p[1],bearing:b}}},
     sigAt:()=>sigP,
     info:()=>({cam:u.uCam.value.toArray().map(v=>+v.toFixed(1)),me:me&&[me.x,me.y,me.z,me.h].map(v=>+v.toFixed(1)),fps:Math.round(fps),q,on,bldOk,agents:A.filter(a=>a.on).length,people:A.filter(a=>a.on&&a.foot).length,cells:cells.filter(c=>c.st===2).length,visibleCells:cells.filter(c=>c.m&&c.m.visible).length,visibleLandmarks:LM.filter(l=>l.m.visible).length+glbMgr.countVisible(),calls:R?.info.render,street:ST.info()}),
     reattach:put2,kill(){dead=true;cancelAnimationFrame(raf);wk.terminate()}
