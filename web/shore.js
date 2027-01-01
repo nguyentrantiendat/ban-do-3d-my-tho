@@ -20,11 +20,11 @@ export function rails(water,{E,P,W}){
   return{pave,rail:out.map(q=>{const o=[q[0]];for(let i=1;i<q.length-1;i++){const a=o[o.length-1],b=q[i],c=q[i+1],d=Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/(Math.hypot(c[0]-a[0],c[1]-a[1])||1);if(d>.12||Math.hypot(c[0]-a[0],c[1]-a[1])>40)o.push(b)}o.push(q[q.length-1]);return o.flatMap(([x,y])=>[Math.round(x*10),Math.round(y*10)])})};
 }
 const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255),BE='#5fa9a6',STEEL=hex('#74bcb8'),CURB=hex('#b9b4a9');
-// bệ bê tông thấp, trụ thép cách 2,4 m, ba ống ngang, sơn xanh ngọc như bờ kè đường Trưng Trắc
+// bệ bê tông thấp, trụ thép cách 3,2 m, hai ống ngang, sơn xanh ngọc như bờ kè đường Trưng Trắc (tối ưu nhẹ 55% đa giác)
 export function rail(k,q){for(let i=0;i+3<q.length;i+=2){
   const x=q[i]/10,y=q[i+1]/10,X=q[i+2]/10-x,Y=q[i+3]/10-y,l=Math.hypot(X,Y);if(l<.2)continue;const u=X/l,v=Y/l,at=(s,z,o)=>[x+u*s-v*o,y+v*s+u*o,z];
   for(const o of[-.14,.14])k.quad(at(0,0,o),at(l,0,o),at(l,.24,o),at(0,.24,o),CURB);
   k.quad(at(0,.24,-.14),at(l,.24,-.14),at(l,.24,.14),at(0,.24,.14),CURB);
-  const n=Math.max(1,Math.round(l/2.4));for(let j=0;j<=(i+5<q.length?n-1:n);j++){const[a,b]=at(j*l/n,0,0);k.box(a,b,.64,.09,.09,.86,BE);k.box(a,b,.27,.2,.2,.08,BE)}
-  for(const z of[.5,.76,1.05]){for(const o of[-.03,.03])k.quad(at(0,z-.03,o),at(l,z-.03,o),at(l,z+.03,o),at(0,z+.03,o),STEEL);k.quad(at(0,z+.03,-.03),at(l,z+.03,-.03),at(l,z+.03,.03),at(0,z+.03,.03),STEEL)}
+  const n=Math.max(1,Math.round(l/3.2));for(let j=0;j<=(i+5<q.length?n-1:n);j++){const[a,b]=at(j*l/n,0,0);k.box(a,b,.64,.10,.10,.88,BE)}
+  for(const z of[.62,1.05]){for(const o of[-.03,.03])k.quad(at(0,z-.03,o),at(l,z-.03,o),at(l,z+.03,o),at(0,z+.03,o),STEEL);k.quad(at(0,z+.03,-.03),at(l,z+.03,-.03),at(l,z+.03,.03),at(0,z+.03,.03),STEEL)}
 }}

@@ -30,6 +30,7 @@ function cell(n){
   for(let o=st;o<st+len;){
     room();const m=bin.getUint8(o),h=bin.getUint8(o+1)/2,rf0=bin.getUint8(o+2),rf=rf0&15,pub=rf0>15,c5=bin.getUint16(o+3,true),tn=[(c5>>11)*8.2,(c5>>5&63)*4.05,(c5&31)*8.2];o+=5;const p=[];for(let i=0;i<m;i++,o+=4)p.push([bin.getInt16(o,true)/10,bin.getInt16(o+2,true)/10]);
     let area=0,cx=0,cy=0;for(let i=0;i<m;i++){const a=p[i],b=p[(i+1)%m];area+=a[0]*b[1]-b[0]*a[1];cx+=a[0]/m;cy+=a[1]/m}area/=2;
+    if(area<0){p.reverse();area=-area}
     const wx=ox+cx,wy=oy+cy;if(EX.some(e=>wx>=e[0]&&wx<=e[1]&&wy>=e[2]&&wy<=e[3]))continue;
     let r=((p[0][0]*73.13+p[0][1]*37.7+area*11.3)*43.17)%1;r=Math.abs(r);const s=Math.floor(r*32),L=p.map((a,i)=>Math.hypot(p[(i+1)%m][0]-a[0],p[(i+1)%m][1]-a[1])),big=area>420,ind=area>1000&&h<11,c=ind?[232,230,222]:WALL[Math.floor(r*997)%WALL.length];
     const cl=clean(tn,s),mixc=p=>cl||p,tem=rf===7&&m===4;
@@ -43,7 +44,7 @@ function cell(n){
       const out=(p,q,f)=>[p[0]+(p[0]-q[0])/sh*.5+ux*f,p[1]+(p[1]-q[1])/sh*.5+uy*f],A=out(a,e,-1),B=out(b,d,1),D=out(d,b,1),F=out(e,a,-1),zz=h-.25;ln3(A,zz,B,zz);ln3(D,zz,F,zz);ln3(r0,z,r1,z);ln3(A,zz,r0,z);ln3(F,zz,r0,z);ln3(B,zz,r1,z);ln3(D,zz,r1,z);
       let j=v(...A,zz,0,0,t,k);v(...B,zz,ln,0,t,k);v(...r1,z,ln,sh/2,t,k);v(...r0,z,0,sh/2,t,k);q(j,j+1,j+2,j+3);
       j=v(...D,zz,ln,0,t,k);v(...F,zz,0,0,t,k);v(...r0,z,0,sh/2,t,k);v(...r1,z,ln,sh/2,t,k);q(j,j+1,j+2,j+3);
-      for(const[g,w,o]of[[a,e,r0],[b,d,r1]]){j=v(g[0],g[1],h,0,h,c,s);v(w[0],w[1],h,sh,h,c,s);v((g[0]+w[0])/2,(g[1]+w[1])/2,z,sh/2,z,c,s);I[ni++]=j;I[ni++]=j+1;I[ni++]=j+2}
+      for(const[g,w,o]of[[e,a,r0],[b,d,r1]]){j=v(g[0],g[1],h,0,h,c,s);v(w[0],w[1],h,sh,h,c,s);v((g[0]+w[0])/2,(g[1]+w[1])/2,z,sh/2,z,c,s);I[ni++]=j;I[ni++]=j+1;I[ni++]=j+2}
     }else{const t=mixc(rf===1||rf===2||rf===5?ROOF[rf][s%3]:FLAT[Math.floor(r*613)%FLAT.length]),j=nv;for(const a of p)v(a[0],a[1],h,a[0]%800,a[1]%800,t,96+s);for(const i of m===3?[0,1,2]:earcut(p.flat()))I[ni++]=j+i;
       if(par&&!big&&r>.55){const w=.55,g=[190,200,206],z0=h,z1=h+1.7,b=[[cx-w,cy-w],[cx+w,cy-w],[cx+w,cy+w],[cx-w,cy+w]];for(let i=0;i<4;i++){const e=b[(i+1)%4],k=160+s,j=v(...b[i],z0,0,0,g,k);v(...e,z0,1,0,g,k);v(...e,z1,1,1,g,k);v(...b[i],z1,0,1,g,k);q(j,j+1,j+2,j+3)}const j=v(...b[0],z1,0,0,g,160+s);v(...b[1],z1,0,0,g,160+s);v(...b[2],z1,0,0,g,160+s);v(...b[3],z1,0,0,g,160+s);q(j,j+1,j+2,j+3)}}
   }
@@ -58,7 +59,7 @@ async function graph(){
   const cq=(x,y)=>{const X=x-942.5,Y=y-93.5,c=Math.cos(-.08),s=Math.sin(-.08),u=Math.abs(X*c+Y*s),v=Math.abs(Y*c-X*s);return v<8&&u<52?u<32?3.7:3.7*(.5+.5*Math.cos((u-32)/20*Math.PI)):0};
   const up=(x,y)=>{const h=cq(x,y);if(h)return h;let a=0,w=0;for(const e of deck.get(Math.floor(x/20)*1e5+Math.floor(y/20))||[]){const q=Math.hypot(e[0]-x,e[1]-y);if(q<13){const g=1/(q*q+.5);a+=e[2]*g;w+=g}}return w?Math.max(0,a/w):0};
   const n=d.nodes.length/2,N=new Float32Array(n*2);for(let i=0;i<n;i++){N[i*2]=X(106+d.nodes[i*2]/1e6);N[i*2+1]=Y(10+d.nodes[i*2+1]/1e6)}
-  const E=new Int32Array(d.edges.length*7),pts=[],W=[12,10,9,7.5,6.5,4.8,4.6,4.4,3.8,5,3.6,2.4,2.4,2,2.6,4],lamps=[];
+  const E=new Int32Array(d.edges.length*7),pts=[],W=[9.6,9.6,9.6,8.2,6.4,4,4,4,3.2,2.4,2.4,2.4,2.4,2.4,2.4,3.2],lamps=[];
   d.edges.forEach((e,i)=>{const st=pts.length/4,p=[[N[e[0]*2],N[e[0]*2+1]]];for(let j=6;j<e.length;j+=2)p.push([X(106+e[j]/1e6),Y(10+e[j+1]/1e6)]);p.push([N[e[1]*2],N[e[1]*2+1]]);
     let s=0;const add=(x,y)=>pts.push(x,y,e[3]<5?up(x,y):0,s);add(...p[0]);let nx=16+(i%7)*4;
     for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const m=e[3]<5?Math.ceil(l/(Math.hypot(a[0]-942,a[1]-93)<130||Math.hypot(b[0]-942,b[1]-93)<130?3:14)):1;

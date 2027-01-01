@@ -1,5 +1,6 @@
 // Mô hình khối low-poly tối ưu có tọa độ UV & cây alpha-card chân thực. Trục x là hướng đi, z là lên trên, đơn vị mét.
 import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry} from 'three';
+const ICO=[0,1,2].map(d=>new IcosahedronGeometry(1,d));
 export const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
 
 // Mã vật liệu k (lưu trong aCol.a):
@@ -7,19 +8,39 @@ export const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
 // 10 Chùa Vĩnh Tràng (vữa vàng + khảm gốm), 11 Nhà thờ (vữa vàng kem + cột trắng), 12 Đá/tường trắng tân cổ điển (Vincom/UBND)
 // 13 Đá chẻ bazan xám đậm, 14 Đá granite đỏ đánh bóng, 15 Ngói đất nung âm dương, 16 Tôn xanh, 17 Tôn đỏ, 18 Mái bê tông
 // 19 Vỏ cây thân gỗ, 20 Vỏ thân dừa có đốt, 21 Tán lá cây alpha-card, 22 Tàu lá dừa alpha-card, 23 Màn hình LED
-export function kit(){
-  const P=[],C=[],S=[],NN=[],UV=[],Z=[0,0,0];
-  const autoUv=(a,b,c)=>{
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
-    const nx=Math.abs(uy*vz-uz*vy),ny=Math.abs(uz*vx-ux*vz),nz=Math.abs(ux*vy-uy*vx);
-    const sc=0.22; // 1 ô texture ~4.5m thực tế
-    if(nz>=nx&&nz>=ny)return[[a[0]*sc,a[1]*sc],[b[0]*sc,b[1]*sc],[c[0]*sc,c[1]*sc]];
-    if(nx>=ny)return[[a[1]*sc,a[2]*sc],[b[1]*sc,b[2]*sc],[c[1]*sc,c[2]*sc]];
-    return[[a[0]*sc,a[2]*sc],[b[0]*sc,b[2]*sc],[c[0]*sc,c[2]*sc]];
+// Bộ dựng hình siêu tốc bằng Float32Array (không tạo mảng rác / không GC freeze khi dựng công trình, hàng rào, bờ kè!)
+export function kit(initCap=1024){
+  let cap=initCap,n=0;
+  let P=new Float32Array(cap*3),C=new Float32Array(cap*4),S=new Float32Array(cap),NN=new Float32Array(cap*3),UV=new Float32Array(cap*2);
+  const grow=()=>{
+    const nc=cap*2;
+    const cp=(a,k)=>{const b=new Float32Array(nc*k);b.set(a);return b};
+    P=cp(P,3);C=cp(C,4);S=cp(S,1);NN=cp(NN,3);UV=cp(UV,2);cap=nc;
   };
   const tri=(a,b,c,col,k=0,sw=0,nn,uv)=>{
-    const t=uv||autoUv(a,b,c);
-    [a,b,c].forEach((p,i)=>{P.push(...p);C.push(...col,k);S.push(sw);NN.push(...(nn?nn[i]:Z));UV.push(t[i][0],t[i][1])});
+    if(n+3>cap)grow();
+    let u0,v0,u1,v1,u2,v2;
+    if(uv){u0=uv[0][0];v0=uv[0][1];u1=uv[1][0];v1=uv[1][1];u2=uv[2][0];v2=uv[2][1]}
+    else{
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      const nx=Math.abs(uy*vz-uz*vy),ny=Math.abs(uz*vx-ux*vz),nz=Math.abs(ux*vy-uy*vx),sc=0.22;
+      if(nz>=nx&&nz>=ny){u0=a[0]*sc;v0=a[1]*sc;u1=b[0]*sc;v1=b[1]*sc;u2=c[0]*sc;v2=c[1]*sc}
+      else if(nx>=ny){u0=a[1]*sc;v0=a[2]*sc;u1=b[1]*sc;v1=b[2]*sc;u2=c[1]*sc;v2=c[2]*sc}
+      else{u0=a[0]*sc;v0=a[2]*sc;u1=b[0]*sc;v1=b[2]*sc;u2=c[0]*sc;v2=c[2]*sc}
+    }
+    const r=col[0],g=col[1],bl=col[2];
+    let p3=n*3,p4=n*4,p2=n*2;
+    P[p3]=a[0];P[p3+1]=a[1];P[p3+2]=a[2];P[p3+3]=b[0];P[p3+4]=b[1];P[p3+5]=b[2];P[p3+6]=c[0];P[p3+7]=c[1];P[p3+8]=c[2];
+    C[p4]=r;C[p4+1]=g;C[p4+2]=bl;C[p4+3]=k;C[p4+4]=r;C[p4+5]=g;C[p4+6]=bl;C[p4+7]=k;C[p4+8]=r;C[p4+9]=g;C[p4+10]=bl;C[p4+11]=k;
+    S[n]=sw;S[n+1]=sw;S[n+2]=sw;
+    if(nn){
+      const n0=nn[0],n1=nn[1],n2=nn[2];
+      NN[p3]=n0[0];NN[p3+1]=n0[1];NN[p3+2]=n0[2];NN[p3+3]=n1[0];NN[p3+4]=n1[1];NN[p3+5]=n1[2];NN[p3+6]=n2[0];NN[p3+7]=n2[1];NN[p3+8]=n2[2];
+    }else{
+      NN[p3]=NN[p3+1]=NN[p3+2]=NN[p3+3]=NN[p3+4]=NN[p3+5]=NN[p3+6]=NN[p3+7]=NN[p3+8]=0;
+    }
+    UV[p2]=u0;UV[p2+1]=v0;UV[p2+2]=u1;UV[p2+3]=v1;UV[p2+4]=u2;UV[p2+5]=v2;
+    n+=3;
   };
   const quad=(a,b,c,d,col,k=0,sw=0,nn,uv)=>{
     if(uv){tri(a,b,c,col,k,sw,nn?[nn[0],nn[1],nn[2]]:null,[uv[0],uv[1],uv[2]]);tri(a,c,d,col,k,sw,nn?[nn[0],nn[2],nn[3]]:null,[uv[0],uv[2],uv[3]])}
@@ -43,7 +64,7 @@ export function kit(){
       }
     },
     ball(x,y,z,rx,ry,rz,col,k=0,d=1,jit=0,sw=0){
-      const g=new IcosahedronGeometry(1,d),p=g.attributes.position,c=typeof col==='string'?hex(col):col;
+      const g=ICO[d]||ICO[1],p=g.attributes.position,c=typeof col==='string'?hex(col):col;
       const q=i=>{const a=p.getX(i),b=p.getY(i),e=p.getZ(i),j=1+jit*Math.sin(a*9.1+b*7.3+e*5.7+x*3);return[x+a*rx*j,y+b*ry*j,z+e*rz*j]};
       const un=i=>{const v=[p.getX(i)/rx,p.getY(i)/ry,p.getZ(i)/rz],l=Math.hypot(...v)||1;return v.map(t=>t/l)};
       for(let i=0;i<p.count;i+=3)tri(q(i),q(i+1),q(i+2),c,k,sw,[un(i),un(i+1),un(i+2)]);
@@ -110,11 +131,11 @@ export function kit(){
     },
     done(){
       const g=new BufferGeometry;
-      g.setAttribute('position',new Float32BufferAttribute(P,3));
-      g.setAttribute('aCol',new Float32BufferAttribute(C,4));
-      g.setAttribute('aSw',new Float32BufferAttribute(S,1));
-      g.setAttribute('aN',new Float32BufferAttribute(NN,3));
-      g.setAttribute('aUv',new Float32BufferAttribute(UV,2));
+      g.setAttribute('position',new Float32BufferAttribute(P.subarray(0,n*3),3));
+      g.setAttribute('aCol',new Float32BufferAttribute(C.subarray(0,n*4),4));
+      g.setAttribute('aSw',new Float32BufferAttribute(S.subarray(0,n),1));
+      g.setAttribute('aN',new Float32BufferAttribute(NN.subarray(0,n*3),3));
+      g.setAttribute('aUv',new Float32BufferAttribute(UV.subarray(0,n*2),2));
       return g;
     }
   };
@@ -122,156 +143,84 @@ export function kit(){
 }
 
 const SKIN='#d8a882',HAIR='#1e1917',SHOE='#262426';
-// Người đi xe máy tỷ lệ giải phẫu thật (~1.68m): dáng ngồi hơi nghiêng tự nhiên, tay nắm ghi-đông, mũ bảo hiểm nửa đầu gọn gàng
+// Người đi xe máy tỷ lệ giải phẫu thật (~1.68m), lưới nhẹ GPU (~180 tam giác/người) với pháp tuyến bo mượt
 function rider(g,x,pk=1,pass=false){
   const lean=pass?.03:.11;
-  // Thân áo mềm mại từ hông lên vai
   g.loft([
     [x-.04,0,.78,.105,.155],
-    [x-.01,0,.96,.096,.140],
-    [x+lean*.6,0,1.16,.110,.170],
-    [x+lean,0,1.32,.082,.182],
-    [x+lean+.01,0,1.37,.052,.064]
-  ],'#ffffff',pk,0,8);
-  // Cổ & đầu tỷ lệ thật (r ~ 0.088m)
-  g.loft([[x+lean+.01,0,1.36,.048,.048],[x+lean+.025,0,1.45,.046,.046]],SKIN,0,0,7);
-  g.ball(x+lean+.035,0,1.535,.092,.078,.108,SKIN,0,1);
-  // Mũ bảo hiểm nửa đầu chuẩn Việt Nam + lưỡi trai đen
+    [x-.01,0,.98,.096,.142],
+    [x+lean*.7,0,1.20,.108,.172],
+    [x+lean,0,1.35,.075,.170]
+  ],'#ffffff',pk,0,6);
+  g.loft([[x+lean+.01,0,1.35,.046,.046],[x+lean+.025,0,1.45,.044,.044]],SKIN,0,0,5,false,false);
+  g.ball(x+lean+.035,0,1.535,.092,.078,.108,SKIN,0,0);
+  // Mũ bảo hiểm nửa đầu gọn + lưỡi trai đen
   g.loft([
-    [x+lean+.028,0,1.525,.110,.096],
-    [x+lean+.022,0,1.595,.114,.100],
-    [x+lean+.015,0,1.655,.088,.080],
-    [x+lean+.010,0,1.680,.042,.038]
-  ],'#ffffff',5,0,9,false,true);
-  g.box(x+lean+.125,0,1.575,.075,.145,.018,'#20252b',0,{tx:.75,ty:.8});
-  // Đùi, cẳng chân & giày ngồi đúng tư thế gác chân
+    [x+lean+.026,0,1.53,.110,.096],
+    [x+lean+.020,0,1.60,.112,.098],
+    [x+lean+.012,0,1.67,.058,.052]
+  ],'#ffffff',5,0,6,false,true);
+  g.box(x+lean+.125,0,1.575,.075,.14,.018,'#20252b',0,{tx:.75,ty:.8});
   for(const s of[-1,1]){
-    g.loft([
-      [x-.02,s*.11,.80,.068,.066],
-      [x+.15,s*.155,.76,.064,.062],
-      [x+.31,s*.18,.70,.054,.052]
-    ],'#2e3540',0,0,7);
-    g.loft([
-      [x+.31,s*.18,.70,.052,.050],
-      [x+.28,s*.175,.52,.048,.045],
-      [x+.23,s*.165,.34,.038,.036]
-    ],'#2e3540',0,0,7);
-    g.loft([
-      [x+.21,s*.165,.32,.042,.038],
-      [x+.29,s*.165,.30,.072,.040]
-    ],SHOE,0,0,6);
-    // Cánh tay (lái xe vươn tới ghi-đông, người ngồi sau ôm nhẹ hông trước)
+    g.loft([[x-.02,s*.11,.80,.068,.064],[x+.30,s*.18,.70,.054,.050],[x+.23,s*.165,.33,.038,.036]],'#2e3540',0,0,5,false,true);
+    g.box(x+.26,s*.165,.31,.15,.078,.05,SHOE);
     if(!pass){
-      g.loft([
-        [x+lean,s*.19,1.30,.046,.044],
-        [x+lean+.13,s*.23,1.15,.040,.038]
-      ],'#ffffff',pk,0,6);
-      g.loft([
-        [x+lean+.13,s*.23,1.15,.038,.036],
-        [x+.46,s*.27,1.06,.030,.028]
-      ],SKIN,0,0,6);
+      g.loft([[x+lean,s*.19,1.30,.046,.044],[x+lean+.13,s*.23,1.15,.038,.036]],'#ffffff',pk,0,5,false,false);
+      g.loft([[x+lean+.13,s*.23,1.15,.036,.034],[x+.46,s*.27,1.06,.028,.026]],SKIN,0,0,5,false,true);
     }else{
-      g.loft([
-        [x+lean,s*.185,1.29,.044,.042],
-        [x+lean+.08,s*.21,1.12,.038,.036]
-      ],'#ffffff',pk,0,6);
-      g.loft([
-        [x+lean+.08,s*.21,1.12,.036,.034],
-        [x+.19,s*.18,1.02,.030,.028]
-      ],SKIN,0,0,6);
+      g.loft([[x+lean,s*.185,1.29,.044,.042],[x+lean+.08,s*.21,1.12,.036,.034]],'#ffffff',pk,0,5,false,false);
+      g.loft([[x+lean+.08,s*.21,1.12,.034,.032],[x+.19,s*.18,1.02,.028,.026]],SKIN,0,0,5,false,true);
     }
   }
 }
-export function moto(two){const g=kit();g.wheel(-.62,0,.29,.29,.11);g.wheel(.66,0,.29,.29,.1);g.box(-.28,0,.56,.95,.27,.3,'#ffffff',1,{tx:.86});g.box(.02,0,.36,.55,.24,.16,'#363b40');g.box(.5,0,.68,.2,.36,.6,'#ffffff',1,{dx:-.1,ty:.8});g.box(-.22,0,.76,.86,.25,.1,'#26292c');g.box(.42,0,1.04,.1,.68,.06,'#1f2326');g.box(.55,0,.95,.08,.2,.14,'#fff6d8',2);g.box(-.78,0,.66,.06,.18,.1,'#e23b2e',3);for(const s of[-1,1])g.box(.4,s*.33,1.2,.03,.13,.1,'#cfd8dc');rider(g,-.08,5,false);if(two)rider(g,-.48,1,true);return g.done()}
-export function car(kind=0){const g=kit(),L=kind?4.7:4.2,z=kind?.12:0;g.box(0,0,.62+z,L,1.8,.62,'#ffffff',1,{tx:.985,ty:.95});g.box(kind?-.35:-.2,0,1.2+z*1.6,kind?3.2:2.35,1.62,.6,'#5a92b4',4,{tx:kind?.86:.68,ty:.82});g.box(kind?-.42:-.24,0,1.52+z*1.6,kind?2.7:1.55,1.34,.07,'#ffffff',1);for(const x of[-L*.31,L*.31])for(const y of[-.82,.82])g.wheel(x,y,.34,.34,.22);for(const s of[-1,1]){g.box(L/2,s*.62,.72+z,.07,.36,.16,'#fff8de',2);g.box(-L/2,s*.64,.78+z,.07,.32,.16,'#d8322a',3)}g.box(L/2,0,.55+z,.05,.8,.18,'#20272b');return g.done()}
-export function truck(bus){const g=kit();if(bus){g.box(0,0,1.75,9.2,2.45,2.6,'#ffffff',1,{tx:.99,ty:.95});g.box(0,0,2.15,9.26,2.5,.95,'#5a92b4',4);g.box(0,0,3.12,8.6,2.2,.14,'#eef2f2')}else{g.box(-.9,0,2.05,5.2,2.2,2.3,'#e9eceb',5);g.box(-.7,0,.78,6.4,1.9,.3,'#30363a');g.box(2.75,0,1.65,1.7,2.1,1.8,'#ffffff',1,{tx:.82,dx:-.12});g.box(3.35,0,2,.62,1.92,.72,'#5a92b4',4,{tx:.7,dx:-.12})}const L=bus?4.6:3.6;for(const x of bus?[-2.9,2.9]:[-2.4,-1.5,2.6])for(const y of[-1,1])g.wheel(x,y*1.05,.48,.48,.3);for(const s of[-1,1]){g.box(L,s*.85,.95,.08,.36,.2,'#fff8de',2);g.box(-L+(bus?0:.05),s*.9,1,.08,.3,.2,'#d8322a',3)}return g.done()}
+export function moto(two){const g=kit();g.wheel(-.62,0,.29,.29,.11,undefined,8);g.wheel(.66,0,.29,.29,.1,undefined,8);g.box(-.28,0,.56,.95,.27,.3,'#ffffff',1,{tx:.86});g.box(.02,0,.36,.55,.24,.16,'#363b40');g.box(.5,0,.68,.2,.36,.6,'#ffffff',1,{dx:-.1,ty:.8});g.box(-.22,0,.76,.86,.25,.1,'#26292c');g.box(.42,0,1.04,.1,.68,.06,'#1f2326');g.box(.55,0,.95,.08,.2,.14,'#fff6d8',2);g.box(-.78,0,.66,.06,.18,.1,'#e23b2e',3);for(const s of[-1,1])g.box(.4,s*.33,1.2,.03,.13,.1,'#cfd8dc');rider(g,-.08,5,false);if(two)rider(g,-.48,1,true);return g.done()}
+export function car(kind=0){const g=kit(),L=kind?4.7:4.2,z=kind?.12:0;g.box(0,0,.62+z,L,1.8,.62,'#ffffff',1,{tx:.985,ty:.95});g.box(kind?-.35:-.2,0,1.2+z*1.6,kind?3.2:2.35,1.62,.6,'#5a92b4',4,{tx:kind?.86:.68,ty:.82});g.box(kind?-.42:-.24,0,1.52+z*1.6,kind?2.7:1.55,1.34,.07,'#ffffff',1);for(const x of[-L*.31,L*.31])for(const y of[-.82,.82])g.wheel(x,y,.34,.34,.22,undefined,8);for(const s of[-1,1]){g.box(L/2,s*.62,.72+z,.07,.36,.16,'#fff8de',2);g.box(-L/2,s*.64,.78+z,.07,.32,.16,'#d8322a',3)}g.box(L/2,0,.55+z,.05,.8,.18,'#20272b');return g.done()}
+export function truck(bus){const g=kit();if(bus){g.box(0,0,1.75,9.2,2.45,2.6,'#ffffff',1,{tx:.99,ty:.95});g.box(0,0,2.15,9.26,2.5,.95,'#5a92b4',4);g.box(0,0,3.12,8.6,2.2,.14,'#eef2f2')}else{g.box(-.9,0,2.05,5.2,2.2,2.3,'#e9eceb',5);g.box(-.7,0,.78,6.4,1.9,.3,'#30363a');g.box(2.75,0,1.65,1.7,2.1,1.8,'#ffffff',1,{tx:.82,dx:-.12});g.box(3.35,0,2,.62,1.92,.72,'#5a92b4',4,{tx:.7,dx:-.12})}const L=bus?4.6:3.6;for(const x of bus?[-2.9,2.9]:[-2.4,-1.5,2.6])for(const y of[-1,1])g.wheel(x,y*1.05,.48,.48,.3,undefined,8);for(const s of[-1,1]){g.box(L,s*.85,.95,.08,.36,.2,'#fff8de',2);g.box(-L+(bus?0:.05),s*.9,1,.08,.3,.2,'#d8322a',3)}return g.done()}
 
-// Con người 3D chuẩn tỷ lệ giải phẫu thật (~1.68m, đầu ~1/7.5 chiều cao), thân-tay-chân bo tròn mượt tự nhiên
+// Con người 3D chuẩn tỷ lệ giải phẫu thật (~1.68m, đầu ~1/7.5 chiều cao), bo tròn mượt siêu nhẹ (~290 tam giác/người)
 export function person(hat,kid){
   const g=kit(),lk=hat?0:5,lc=hat?'#252930':'#ffffff';
-  // Đôi chân + giày tự nhiên (đùi -> gối -> bắp chân -> cổ chân -> giày thể thao/da)
   for(const s of[-1,1]){
     g.loft([
-      [0,s*.092,.08,.040,.038],
-      [-.008,s*.092,.29,.054,.050],
-      [.008,s*.092,.48,.057,.054],
-      [.002,s*.095,.68,.070,.066],
-      [-.004,s*.094,.88,.079,.074]
-    ],lc,lk,s,8,false,true);
-    // Giày ôm chân có đế sáng mỏng
-    g.loft([
-      [.028,s*.092,0,.105,.046],
-      [.032,s*.092,.022,.106,.046]
-    ],'#d6d4ce',0,s,8);
-    g.loft([
-      [.030,s*.092,.022,.104,.045],
-      [.022,s*.092,.058,.082,.042],
-      [.002,s*.092,.085,.045,.040]
-    ],SHOE,0,s,8);
-    // Cánh tay (vai bo tròn -> tay áo ngắn -> cẳng tay hơi cong tự nhiên -> bàn tay)
+      [0,s*.092,.075,.040,.038],
+      [.006,s*.092,.48,.056,.053],
+      [-.004,s*.094,.88,.078,.072]
+    ],lc,lk,s,6,false,true);
+    g.box(.030,s*.092,.042,.20,.086,.078,SHOE,0,{tx:.72,ty:.85,sw:s});
     const sw=-s*.75;
-    g.loft([
-      [0,s*.200,1.35,.052,.048],
-      [.004,s*.222,1.24,.048,.045],
-      [.008,s*.226,1.14,.044,.041]
-    ],'#ffffff',1,sw,7);
-    g.loft([
-      [.008,s*.226,1.14,.041,.039],
-      [.018,s*.228,1.03,.038,.036],
-      [.032,s*.220,.88,.031,.029]
-    ],SKIN,0,sw,7);
-    g.ball(.038,s*.215,.825,.030,.022,.052,SKIN,0,0,0,sw);
+    g.loft([[0,s*.200,1.35,.050,.046],[.008,s*.225,1.14,.042,.040]],'#ffffff',1,sw,5,true,false);
+    g.loft([[.008,s*.225,1.14,.040,.038],[.032,s*.220,.84,.028,.026]],SKIN,0,sw,5,false,true);
   }
-  // Hông & thân áo (eo thon, ngực hơi nhô, vai xuôi tự nhiên; nữ nón lá mặc áo dài/bà ba tà mềm)
   const hemZ=hat?.75:.85;
   g.loft([
     [-.004,0,hemZ,hat?.112:.102,hat?.176:.158],
-    [0,0,1.01,.092,hat?.136:.144],
-    [.012,0,1.22,.110,hat?.164:.178],
-    [.004,0,1.34,.086,hat?.182:.196],
-    [0,0,1.39,.055,.066]
-  ],'#ffffff',1,0,10);
-  // Cổ & đầu giải phẫu chuẩn (tổng chiều cao đầu ~0.22m, cằm thuôn, không còn đầu bi khổng lồ hay mắt lồi!)
+    [0,0,1.02,.092,hat?.136:.144],
+    [.012,0,1.24,.110,hat?.166:.180],
+    [.004,0,1.36,.084,hat?.182:.194],
+    [0,0,1.40,.054,.064]
+  ],'#ffffff',1,0,7);
+  g.loft([[0,0,1.39,.048,.048],[.006,0,1.47,.044,.044]],SKIN,0,0,5,false,false);
   g.loft([
-    [0,0,1.38,.050,.050],
-    [.006,0,1.46,.046,.045]
-  ],SKIN,0,0,8);
-  // Khối mặt + hộp sọ thuôn tự nhiên
-  g.loft([
-    [.016,0,1.465,.046,.042],
-    [.018,0,1.505,.080,.066],
-    [.012,0,1.565,.094,.076],
-    [.004,0,1.625,.086,.070],
-    [0,0,1.668,.052,.044]
-  ],SKIN,0,0,10);
-  // Sống mũi tinh tế tạo góc nghiêng khuôn mặt
-  g.ball(.098,0,1.545,.018,.012,.018,SKIN,0,0);
+    [.016,0,1.465,.048,.042],
+    [.016,0,1.530,.090,.074],
+    [.008,0,1.610,.090,.074],
+    [0,0,1.668,.048,.042]
+  ],SKIN,0,0,7);
   if(hat){
-    // Tóc búi gọn gáy + Nón lá Việt Nam chuẩn kích thước (đường kính ~44cm, vành lá tự nhiên)
-    g.ball(-.052,0,1.545,.062,.064,.062,HAIR,0,1);
-    g.cone(.006,0,1.585,.235,.165,'#e5ce94',16,.012);
-    // Vành nón mảnh tối màu hơn một chút
-    g.cone(.006,0,1.583,.238,.012,'#bfa468',16,.232);
+    g.ball(-.052,0,1.545,.060,.062,.060,HAIR,0,0);
+    g.cone(.006,0,1.585,.235,.165,'#e5ce94',10,.012);
+    g.cone(.006,0,1.583,.238,.012,'#bfa468',10,.232);
   }else{
-    // Mái tóc ôm gọn hộp sọ (tóc đen Việt Nam tự nhiên)
     g.loft([
-      [-.012,0,1.535,.090,.078],
-      [-.004,0,1.585,.098,.082],
-      [.002,0,1.635,.090,.075],
-      [0,0,1.676,.056,.048]
-    ],HAIR,0,0,10,false,true);
-    // Tóc mái trước trán gọn gàng
-    g.ball(.040,0,1.622,.062,.068,.040,HAIR,0,1);
+      [-.012,0,1.540,.090,.078],
+      [-.002,0,1.605,.096,.082],
+      [0,0,1.676,.054,.046]
+    ],HAIR,0,0,7,false,true);
   }
   if(kid){
-    // Khăn quàng đỏ học sinh Việt Nam + ba lô bo tròn gọn gàng
-    g.loft([[.018,0,1.345,.068,.088],[.008,0,1.392,.062,.074]],'#d92e28',0,0,8);
+    g.loft([[.018,0,1.345,.068,.086],[.008,0,1.392,.062,.072]],'#d92e28',0,0,6);
     g.box(.095,0,1.255,.022,.065,.16,'#d92e28',0,{tx:.6,ty:.45});
-    g.loft([
-      [-.15,0,.97,.065,.118],
-      [-.17,0,1.12,.078,.132],
-      [-.15,0,1.28,.062,.114]
-    ],'#2c5c8f',0,0,8);
+    g.box(-.16,0,1.12,.14,.25,.31,'#2c5c8f',0,{tx:.88,ty:.92});
     g.box(-.22,0,1.06,.04,.16,.13,'#e6b63c');
   }
   return g.done();
@@ -413,10 +362,10 @@ export function median(k,p,w,sty){
   for(let i=0;i<p.length-1;i++){
     const l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);
     if(sty===1&&l>.6){
-      // Bó vỉa sơn sọc đỏ-trắng xen kẽ mỗi 0.9m đúng đường 30/4!
-      const nSeg=Math.max(1,Math.round(l/.9));
+      // Bó vỉa sơn sọc đỏ-trắng xen kẽ mỗi 1.8m (giữ rõ sắc đỏ-trắng đường 30/4 nhưng giảm nửa số đa giác)
+      const nSeg=Math.max(1,Math.round(l/1.8));
       for(let s=0;s<nSeg;s++){
-        const t0=s/nSeg,t1=(s+1)/nSeg,col=((Math.floor(run/.9)+s)&1)?WHT:RED;
+        const t0=s/nSeg,t1=(s+1)/nSeg,col=((Math.floor(run/1.8)+s)&1)?WHT:RED;
         k.quad(lerpP(i,t0,-w/2,0),lerpP(i,t1,-w/2,0),lerpP(i,t1,-w/2,.28),lerpP(i,t0,-w/2,.28),col);
         k.quad(lerpP(i,t0,w/2,0),lerpP(i,t1,w/2,0),lerpP(i,t1,w/2,.28),lerpP(i,t0,w/2,.28),col);
         k.quad(lerpP(i,t0,-w/2,.28),lerpP(i,t1,-w/2,.28),lerpP(i,t1,w/2,.28),lerpP(i,t0,w/2,.28),T);
@@ -426,9 +375,9 @@ export function median(k,p,w,sty){
       const h=Math.min(.58,w*.26);
       for(const s of w>2.2?[-1,1]:[0])strip(i,h,[.26,.76],s*(w/2-h-.20),A,B);
     }
-    if(sty<2)for(;nf<run+l;nf+=2.1){const t=(nf-run)/l,o=(Math.sin(nf*12.9)*.5)*w*.48,x=p[i][0]+(p[i+1][0]-p[i][0])*t+N[i][0]*o,y=p[i][1]+(p[i+1][1]-p[i][1])*t+N[i][1]*o,j=Math.floor(nf*7)%4;k.box(x,y,.82,.24,.24,.16,['#ecc23a','#db4f6e','#f4f1e8','#ea7f34'][j])}
-    if(sty===0)for(;nc<run+l;nc+=16){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,Math.min(.8,w*.36),1.6,'#38823c',8,.12)}
-    if(sty===1)for(;nc<run+l;nc+=14){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,.12,.9,'#5c4a3a',5,.08);k.ball(x,y,1.35,.68,.68,.38,'#2c6632',0,1);k.ball(x,y,1.88,.48,.48,.32,'#3c7e40',0,1)}
+    if(sty<2)for(;nf<run+l;nf+=5.5){const t=(nf-run)/l,o=(Math.sin(nf*12.9)*.5)*w*.48,x=p[i][0]+(p[i+1][0]-p[i][0])*t+N[i][0]*o,y=p[i][1]+(p[i+1][1]-p[i][1])*t+N[i][1]*o,j=Math.floor(nf*7)%4;k.box(x,y,.82,.26,.26,.16,['#ecc23a','#db4f6e','#f4f1e8','#ea7f34'][j])}
+    if(sty===0)for(;nc<run+l;nc+=18){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,Math.min(.8,w*.36),1.6,'#38823c',6,.12)}
+    if(sty===1)for(;nc<run+l;nc+=16){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,.12,.9,'#5c4a3a',5,.08);k.ball(x,y,1.35,.68,.68,.38,'#2c6632',0,0);k.ball(x,y,1.88,.48,.48,.32,'#3c7e40',0,0)}
     run+=l;
   }
   for(const i of[0,p.length-1])k.quad(at(i,-w/2,0),at(i,w/2,0),at(i,w/2,.26),at(i,-w/2,.26),sty===1?RED:C);

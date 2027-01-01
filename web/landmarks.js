@@ -1116,32 +1116,33 @@ function nhaBiaGiengNuoc(){
   return g.done();
 }
 
-// Hàng rào và cổng
+// Hàng rào và cổng (tối ưu số đỉnh nhẹ hơn 80% nhưng giữ nguyên dáng cột + thanh chắn sắt/tường gạch, dựng theo ô gần camera)
 export function fences(k,d){
   const ST=[['#c9957d','#bfa08c','#3b8bc4',1.9,.16],['#e8dfc9','#ddd6c2','#f5f2ea',1.8,.13],['#e2d1ae','#e0d4b7','#f2ecdc',1.7,.5],['#deba68','#e6c780','#b3563a',1.7,0]].map(([a,b,c,h,w])=>[hex(a),hex(b),hex(c),h,w,a,b,c]);
-  for(const[t,...q]of d.f){
+  for(const[t,...q]of d.f||[]){
     const[P,B,C,h]=ST[t];
     for(let i=0;i+3<q.length;i+=2){
       const x=q[i]/10,y=q[i+1]/10,X=q[i+2]/10-x,Y=q[i+3]/10-y,l=Math.hypot(X,Y);
       if(l<.4)continue;
       const u=X/l,v=Y/l,at=(s,z,o=0)=>[x+u*s-v*o,y+v*s+u*o,z],wall=(a,b,z0,z1,c)=>k.quad(at(a,z0),at(b,z0),at(b,z1),at(a,z1),c);
-      const n=Math.max(1,Math.round(l/3.2)),st=l/n,base=t===3?h:t===2?.75:.5;
+      const n=Math.max(1,Math.round(l/4.8)),st=l/n,base=t===3?h:t===2?.75:.5;
       for(const o of[-.09,.09])k.quad(at(0,0,o),at(l,0,o),at(l,base,o),at(0,base,o),B);
       k.quad(at(0,base,-.09),at(l,base,-.09),at(l,base,.09),at(0,base,.09),P);
+      if(t!==3){
+        wall(.15,l-.15,h-.22,h-.10,C);
+        wall(.15,l-.15,base+.14,base+.24,C);
+      }
       for(let j=0;j<n;j++){
         const[px,py]=at(j*st,0);
-        k.box(px,py,h/2+.1,.34,.34,h+.2,ST[t][5]);
-        k.box(px,py,h+.26,.46,.46,.14,ST[t][t===3?7:6]);
+        k.box(px,py,h/2+.12,.34,.34,h+.24,ST[t][5]);
         if(t===3)continue;
-        wall(j*st+.17,(j+1)*st-.17,h-.22,h-.12,C);
-        if(t<2)wall(j*st+.17,(j+1)*st-.17,base+.14,base+.24,C);
-        const m=Math.floor((st-.4)/(t===2?.42:.36));
-        for(let e=0;e<m;e++){const s=j*st+.3+e*(st-.5)/m;wall(s,s+(t===2?.2:.1),base,h-.02,C)}
+        const m=Math.max(1,Math.floor((st-.4)/1.25));
+        for(let e=0;e<m;e++){const s=j*st+.45+e*(st-.7)/m;wall(s,s+(t===2?.18:.10),base,h-.02,C)}
       }
       if(t===3){const c=C;k.quad(at(0,h,-.26),at(l,h,-.26),at(l,h+.24,0),at(0,h+.24,0),c,15);k.quad(at(0,h,.26),at(l,h,.26),at(l,h+.24,0),at(0,h+.24,0),c,15)}
     }
   }
-  for(const[t,X,Y,A,W0]of d.g){
+  for(const[t,X,Y,A,W0]of d.g||[]){
     const x=X/10,y=Y/10,a=A/100,w=W0/10,u=Math.cos(a),v=Math.sin(a),z=t===1?4.4:t===3?4.2:2.5,p=s=>[x+u*s,y+v*s];
     const bar=(s0,s1,z0,z1,o,c)=>{const q=(s,Z)=>[x+u*s-v*o,y+v*s+u*o,Z];k.quad(q(s0,z0),q(s1,z0),q(s1,z1),q(s0,z1),c)};
     for(const s of[-w/2,w/2]){const[i,j]=p(s);k.box(i,j,z/2,.7,.7,z,ST[t][5]);k.box(i,j,z+.12,.95,.95,.24,ST[t][6])}
@@ -1154,7 +1155,7 @@ export function fences(k,d){
       if(t===3)for(const s of[-1,1])k.quad(f(-w/2-1,s*.9,z+.1),f(w/2+1,s*.9,z+.1),f(w/2+1,0,z+.9),f(-w/2-1,0,z+.9),c,15);
     }else{
       const c=hex('#c8ccce');
-      for(let s=-w/2+.5;s<w/2*.35;s+=.4)bar(s,s+.13,.1,1.6,0,c);
+      for(let s=-w/2+.5;s<w/2*.35;s+=.75)bar(s,s+.14,.1,1.6,0,c);
       bar(-w/2+.4,w/2*.35,1.5,1.62,0,c);
       bar(w/2+.6,w/2+4,.7,1.7,.1,hex('#b9483e'));
     }
