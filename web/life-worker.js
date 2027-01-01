@@ -1,5 +1,6 @@
 // Dựng hình khối nhà và mạng đường ở luồng riêng, trả về mảng gọn cho card đồ họa.
 import earcut from 'earcut';
+import {rails} from './shore.js';
 const Q='?v='+__V__,C=40075016.686*Math.cos(10.355*Math.PI/180),my=la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2,Y0=my(10.355);
 const X=lng=>(lng-106.36)/360*C,Y=lat=>(Y0-my(lat))*C;
 const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16));
@@ -48,15 +49,19 @@ function cell(n){
   }
   return{P:P.slice(0,nv*3),T:T.slice(0,nv*2),K:K.slice(0,nv*4),I:I.slice(0,ni),L:new Float32Array(LN)};
 }
+// Chân nhà (tọa độ thế giới) để người chơi không đi xuyên tường: [số đỉnh, chiều cao, x, y, ...]
+function wall(n){const[gx,gy,st,len]=idx[n],r=[];for(let o=st;o<st+len;){const m=bin.getUint8(o),h=bin.getUint8(o+1)/2;o+=5;const p=[];let cx=0,cy=0;for(let i=0;i<m;i++,o+=4){const x=gx*1000+bin.getInt16(o,true)/10,y=gy*1000+bin.getInt16(o+2,true)/10;p.push(x,y);cx+=x/m;cy+=y/m}if(!EX.some(e=>cx>=e[0]&&cx<=e[1]&&cy>=e[2]&&cy<=e[3]))r.push(m,h,...p)}return new Float32Array(r)}
 async function graph(){
-  const[d,br,md,fen]=await Promise.all([fetch('/data/graph.json'+Q).then(r=>r.json()),fetch('/data/bridges.json'+Q).then(r=>r.json()),fetch('/data/medians.json'+Q).then(r=>r.json()),fetch('/data/fences.json'+Q).then(r=>r.json())]);const own=new Set(md.e);
+  const[wd,d,br,md,fen]=await Promise.all([fetch('/data/water.json'+Q).then(r=>r.json()),fetch('/data/graph.json'+Q).then(r=>r.json()),fetch('/data/bridges.json'+Q).then(r=>r.json()),fetch('/data/medians.json'+Q).then(r=>r.json()),fetch('/data/fences.json'+Q).then(r=>r.json())]);const own=new Set(md.e);
   const deck=new Map;for(const f of br.features)if(f.properties.k==='deck'){const c=f.geometry.coordinates[0],x=(X(c[0][0])+X(c[2][0]))/2,y=(Y(c[0][1])+Y(c[2][1]))/2;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(Math.floor(x/20)+i)*1e5+Math.floor(y/20)+j;(deck.get(k)??deck.set(k,[]).get(k)).push([x,y,f.properties.t])}}
-  const up=(x,y)=>{let a=0,w=0;for(const e of deck.get(Math.floor(x/20)*1e5+Math.floor(y/20))||[]){const q=Math.hypot(e[0]-x,e[1]-y);if(q<13){const g=1/(q*q+.5);a+=e[2]*g;w+=g}}return w?Math.max(0,a/w):0};
+  // Cầu Quay: mặt cầu của mô hình cao 3,7 m, dài 64 m, hai đầu dốc 20 m
+  const cq=(x,y)=>{const X=x-942.5,Y=y-93.5,c=Math.cos(-.08),s=Math.sin(-.08),u=Math.abs(X*c+Y*s),v=Math.abs(Y*c-X*s);return v<8&&u<52?u<32?3.7:3.7*(.5+.5*Math.cos((u-32)/20*Math.PI)):0};
+  const up=(x,y)=>{const h=cq(x,y);if(h)return h;let a=0,w=0;for(const e of deck.get(Math.floor(x/20)*1e5+Math.floor(y/20))||[]){const q=Math.hypot(e[0]-x,e[1]-y);if(q<13){const g=1/(q*q+.5);a+=e[2]*g;w+=g}}return w?Math.max(0,a/w):0};
   const n=d.nodes.length/2,N=new Float32Array(n*2);for(let i=0;i<n;i++){N[i*2]=X(106+d.nodes[i*2]/1e6);N[i*2+1]=Y(10+d.nodes[i*2+1]/1e6)}
   const E=new Int32Array(d.edges.length*7),pts=[],W=[9.6,9.6,9.6,8.2,6.4,4,4,4,3.2,2.4,2.4,2.4,2.4,2.4,2.4,3.2],lamps=[];
   d.edges.forEach((e,i)=>{const st=pts.length/4,p=[[N[e[0]*2],N[e[0]*2+1]]];for(let j=6;j<e.length;j+=2)p.push([X(106+e[j]/1e6),Y(10+e[j+1]/1e6)]);p.push([N[e[1]*2],N[e[1]*2+1]]);
     let s=0;const add=(x,y)=>pts.push(x,y,e[3]<5?up(x,y):0,s);add(...p[0]);let nx=16+(i%7)*4;
-    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const m=e[3]<5?Math.ceil(l/14):1;
+    for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const m=e[3]<5?Math.ceil(l/(Math.hypot(a[0]-942,a[1]-93)<130||Math.hypot(b[0]-942,b[1]-93)<130?3:14)):1;
       if(e[3]<5&&!own.has(i))while(nx<s+l){const t=(nx-s)/l,o=W[e[3]]/2+1,sd=e[3]<3&&Math.floor(nx/34)%2?-1:1,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;lamps.push(x+(b[1]-a[1])/l*o*sd,y-(b[0]-a[0])/l*o*sd,up(x,y),Math.atan2(b[0]-a[0],-(b[1]-a[1]))+(sd<0?Math.PI:0));nx+=34}
       for(let j=1;j<=m;j++){const t=j/m;const S=s;s+=l/m;add(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t)}}
     E.set([e[0],e[1],e[3],e[4],st,pts.length/4-st,e[5]],i*7)});
@@ -71,6 +76,6 @@ async function graph(){
       ax??=an;let q=Math.abs(Math.atan2(Math.sin(an-ax),Math.cos(an-ax)));if(q>Math.PI/2)q=Math.PI-q;const g=q>Math.PI/4?1:0,ph=off+g*20,w=W[c],two=(f&24)===24;sigE.push(e*2+(dir>0?1:0),back,ph);
       const o=w/2+1.1,X0=px+dy*o,Y0_=py-dx*o;let near=false;for(let m=0;m<sig.length;m+=7)if(Math.hypot(sig[m]-X0,sig[m+1]-Y0_)<6)near=true;if(!near){sig.push(X0,Y0_,Math.atan2(-dy,-dx),ph,w,two?1:0,o);zb.push(px+dx*2,py+dy*2,dy*dir,-dx*dir,w,e,s,ph,two?1:0,0)}}}
     for(const i of inn)for(const e of adj[i]){const c=E[e*7+2],f=E[e*7+3];if(!c||c>5||!(f&2)||(f&24)===24)continue;const dir=f&8?1:-1,a=E[e*7+(dir>0?0:1)],b=E[e*7+(dir>0?1:0)];if(a!==i||inn.has(b))continue;const st=E[e*7+4],ct=E[e*7+5],len=pts[(st+ct-1)*4+3],back=Math.min(9,len*.6),s=dir>0?back:len-back;let k=0;while(k<ct-2&&pts[(st+k+1)*4+3]<s)k++;const A=(st+k)*4,B=A+4,l=pts[B+3]-pts[A+3]||1,t=(s-pts[A+3])/l,dx=(pts[B]-pts[A])/l*dir,dy=(pts[B+1]-pts[A+1])/l*dir,x=pts[A]+(pts[B]-pts[A])*t-dx*2,y=pts[A+1]+(pts[B+1]-pts[A+1])*t-dy*2;let q=null,m=34;for(let j=0;j<zb.length;j+=10){const d=Math.hypot(zb[j]-x,zb[j+1]-y);if(!zb[j+9]&&d<m){m=d;q=j}}if(q!==null&&!zb.some((v,j)=>j%10===0&&Math.hypot(v-x,zb[j+1]-y)<5))zb.push(x,y,dy*dir,-dx*dir,W[c],e,s,zb[q+7],0,1)}});
-  return{med:md.lines,fen,sig:new Float32Array(sig),sigE,zb,N,E,P:new Float32Array(pts),W,lamps:new Float32Array(lamps),names:d.names.map(n=>/^(ngã|vòng xoay)/i.test(n)?'':n)};
+  return{med:md.lines,fen,...rails(wd.water,{E,P:pts,W}),own:md.e,sig:new Float32Array(sig),sigE,zb,N,E,P:new Float32Array(pts),W,lamps:new Float32Array(lamps),names:d.names.map(n=>/^(ngã|vòng xoay)/i.test(n)?'':n)};
 }
-onmessage=async e=>{const{id,op,n}=e.data;try{if(op==='graph'){const r=await graph();postMessage({id,r},[r.N.buffer,r.E.buffer,r.P.buffer,r.lamps.buffer])}else if(op==='idx'){await ready;postMessage({id,r:idx})}else{await ready;const r=cell(n);postMessage({id,r},[r.P.buffer,r.T.buffer,r.K.buffer,r.I.buffer,r.L.buffer])}}catch(x){postMessage({id,error:x.message})}};
+onmessage=async e=>{const{id,op,n}=e.data;try{if(op==='graph'){const r=await graph();postMessage({id,r},[r.N.buffer,r.E.buffer,r.P.buffer,r.lamps.buffer])}else if(op==='idx'){await ready;postMessage({id,r:idx})}else if(op==='wall'){await ready;postMessage({id,r:wall(n)})}else{await ready;const r=cell(n);postMessage({id,r},[r.P.buffer,r.T.buffer,r.K.buffer,r.I.buffer,r.L.buffer])}}catch(x){postMessage({id,error:x.message})}};

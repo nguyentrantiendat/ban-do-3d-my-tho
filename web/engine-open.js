@@ -86,13 +86,14 @@ function style(P){
 const iconImg=(color,d)=>{const c=document.createElement('canvas');c.width=c.height=56;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(28,28,26,0,7);x.fill();x.fillStyle=color;x.beginPath();x.arc(28,28,22.5,0,7);x.fill();x.translate(12,12);x.scale(32/24,32/24);x.strokeStyle='#fff';x.lineWidth=2;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(d));return x.getImageData(0,0,56,56)};
 export async function createOpen(el,cb,view,layers,min){
   await Promise.all([400,700].map(w=>document.fonts.load(`${w} 16px "Be Vietnam Pro"`,'Phường ẠƯđ abc')));
-  let P=palette(min),L={...layers},data=none,routes=none,sel=null,spin=0,own=false,riding=false,life=null;
+  let P=palette(min),L={...layers},data=none,routes=none,sel=null,spin=0,own=false,paved=false,zmin={},riding=false,life=null;
   const map=new ml.Map({container:el,style:style(P),center:[view.lng,view.lat],zoom:view.zoom,pitch:view.pitch,bearing:view.bearing,maxPitch:84,canvasContextAttributes:{antialias:true},pixelRatio:Math.min(1.35,devicePixelRatio),fadeDuration:120,refreshExpiredTiles:false,cancelPendingTileRequestsWhileZooming:true,minZoom:10.6,maxZoom:19.5,maxBounds:[[106.2,10.25],[106.5,10.47]],attributionControl:{compact:true},locale:{'AttributionControl.ToggleAttribution':'Nguồn dữ liệu','Map.Title':'Bản đồ 3D'}});
   const pins=new Map;
   const refresh=()=>{
     for(const[k,v]of Object.entries(CATS))if(!map.hasImage(k))map.addImage(k,iconImg(v[1],v[2]),{pixelRatio:1});
     map.getSource('places')?.setData(data);map.getSource('route')?.setData(routes);show();if(sel)map.setFeatureState({source:'wards',id:sel},{sel:true})};
-  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
+  // Nhìn gần (từ zoom 16.4) thì roads.js vẽ mặt đường 3D và vạch kẻ, nên ẩn các lớp chi tiết bó vỉa/viền/vạch sơn nền để không chồng hai lần
+  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);for(const y of map.getStyle().layers)if(/^(m-|r-(sec|big)-b$|r-(ter|sec|big)-k$)/.test(y.id)){const m=zmin[y.id]??=y.minzoom??0;map.setLayerZoomRange(y.id,paved?Math.min(m,16.3):m,paved?16.4:24)}v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
   map.on('style.load',refresh);
   map.on('error',e=>console.warn('map',e.error?.message));
   const stop=()=>{if(spin){cancelAnimationFrame(spin);spin=0;cb.spin?.(false)}};
@@ -114,7 +115,7 @@ export async function createOpen(el,cb,view,layers,min){
   map.on('render',drawSun);let last=null;
   const paint=()=>{el.style.background=P.hor;const n=style(P);map.setSky(n.sky);map.setLight(n.light);n.layers.forEach((l,i)=>{for(const k in l.paint){const v=JSON.stringify(l.paint[k]);if(last?.[i]?.[k]!==v){if(last)map.setPaintProperty(l.id,k,l.paint[k],{validate:false});((last??=[])[i]??={})[k]=v}}})};
   el.style.background=P.hor;last=style(P).layers.map(l=>Object.fromEntries(Object.entries(l.paint).map(([k,v])=>[k,JSON.stringify(v)])));
-  const wake=async()=>{try{const{createLife}=await import('./life.js');life=await createLife(map,'acc','mask',{calm,quality:L.quality||'auto',move:L.move!==false,onBuildings:o=>{if(own!==o){own=o;show()}},onReady:()=>cb.ready?.()});life.sun(P);life.places(data.features);life.set({on:L.life!==false,b3d:L.b3d,places:L.places})}catch(e){console.warn('life',e)}};
+  const wake=async()=>{try{const{createLife}=await import('./life.js');life=await createLife(map,'acc','mask',{calm,quality:L.quality||'auto',move:L.move!==false,onRoads:o=>{if(paved!==o){paved=o;show()}},onBuildings:o=>{if(own!==o){own=o;show()}},onReady:()=>cb.ready?.()});life.sun(P);life.places(data.features);life.set({on:L.life!==false,b3d:L.b3d,places:L.places})}catch(e){console.warn('life',e)}};
   map.loaded()?wake():map.once('idle',wake);setTimeout(()=>life||map.loaded()||wake(),6000);
   return{kind:'open',map,get life(){return life},
     ride(p,f){stop();if(!life?.ride.ready()||!life.ride.start(p[0],p[1],f))return false;riding=true;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].disable();return true},

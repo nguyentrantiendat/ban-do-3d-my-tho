@@ -829,6 +829,8 @@ function cauQuay(){
   const g=tools(),ST='#dce4eb',DK='#525962',BLUE='#3a86ff',YL='#ffd147';
   // Mặt cầu bê tông nhẹ cong qua Kênh Bảo Định + 4 trụ cầu dưới lòng kênh
   g.box(0,0,3.2,64,13.6,.95,DK,18);
+  // hai đầu dốc dẫn lên cầu
+  for(const s of[-1,1])for(let i=0;i<20;i++){const h=3.6*(.5+.5*Math.cos((i+1)/20*Math.PI));if(h>.2)g.box(s*(32.5+i),0,h/2-.09,1,9.6,h-.18,'#a9aba6',18)}
   for(const s of[-1,1]){
     g.box(0,s*6.65,4.15,64,.36,1.1,'#e5e8ec',12);
     // Dải đèn xanh chạy dọc lan can cầu về đêm
