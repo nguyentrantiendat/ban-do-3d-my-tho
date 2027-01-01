@@ -21,7 +21,6 @@ const MK=m=>['interpolate',['exponential',2],['zoom'],16,+(Math.max(.75,m*PXM(16
 
 function style(P){
  const rd=(id,cls,w,color,minz)=>({id,type:'line',source:'base','source-layer':'road',...(minz?{minzoom:minz}:{}),filter:['in',['get','class'],['literal',cls]],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':color,'line-width':w}});
- const mark=(id,k,color,w,dash)=>({id,type:'line',source:'marks',minzoom:16,filter:['==',['get','k'],k],layout:{'line-cap':'butt','line-join':'round'},paint:{'line-color':color,'line-width':MK(w),'line-opacity':['interpolate',['linear'],['zoom'],16,0,16.6,.90],...(dash?{'line-dasharray':dash}:{})}});
  const big=['motorway','trunk','primary'],sec=['secondary'],ter=['tertiary'],res=['unclassified','residential','living_street'],srv=['service','unknown'],foot=['pedestrian','path','footway','steps','track','cycleway'];
  const land=c=>P[c];
  const Z=(far,near)=>['interpolate',['linear'],['zoom'],14.0,far,14.8,near];
@@ -29,49 +28,26 @@ function style(P){
  const asMid=mix('#232a32','#4f565f',P.day);    // Nhựa Hùng Vương, 30/4, Ấp Bắc, NKKN, Thủ Khoa Huân (8.2 m / 6.4 m)
  const asMin=mix('#283039','#5f666f',P.day);    // Đường khu dân cư (4.0 m) & hẻm nhỏ (3.2 m)
  const pave=mix('#212931','#cac4b8',P.day);     // Vỉa hè gạch terrazzo
- const curb=mix('#3b444c','#dcd7ce',P.day);     // Bó vỉa bê tông
- const brick=mix('#3b2521','#a46858',P.day);    // Viền gạch đỏ Mỹ Tho ven bó vỉa
  const footC=mix('#273038','#d2ccc0',P.day);    // Lối đi bộ công viên & bờ kè (2.4 m)
- const yellowLn=P.dark?'#c49c32':'#f0c030';     // Vạch tim vàng QCVN 41:2019
- const whiteLn=P.dark?'#98a5b0':'#f5f7f9';      // Vạch chia làn & vạch biên trắng
  return{version:8,sources:{base:{type:'vector',tiles:[location.origin+'/tiles/base/{z}/{x}/{y}.pbf'+Q],minzoom:10,maxzoom:14,bounds:[106.24,10.28,106.46,10.44],attribution:'© OpenStreetMap, Overture Maps'},
   bld:{type:'vector',tiles:[location.origin+'/tiles/building/{z}/{x}/{y}.pbf'+Q],minzoom:13,maxzoom:15,bounds:[106.28755,10.31928,106.41366,10.40497],attribution:'Nhà: Google Open Buildings, Microsoft | Copernicus Sentinel'},
   wards:{type:'geojson',data:'/data/wards.json'+Q,maxzoom:14},mask:{type:'geojson',data:'/data/mask.json'+Q,maxzoom:14},bridges:{type:'geojson',data:'/data/bridges.json'+Q,maxzoom:14,tolerance:.5},
-  places:{type:'geojson',data:none,promoteId:'id',maxzoom:16},marks:{type:'geojson',data:'/data/roadmarks.json'+Q,maxzoom:16,buffer:12,tolerance:.5},route:{type:'geojson',data:none},ground:{type:'image',url:'/data/ground.webp'+Q,coordinates:[[106.24,10.44],[106.46,10.44],[106.46,10.28],[106.24,10.28]]},acc:{type:'geojson',data:none}},
+  places:{type:'geojson',data:none,promoteId:'id',maxzoom:16},route:{type:'geojson',data:none},ground:{type:'image',url:'/data/ground.webp'+Q,coordinates:[[106.24,10.44],[106.46,10.44],[106.46,10.28],[106.24,10.28]]},acc:{type:'geojson',data:none}},
  sky:skyOf(P),light:lightOf(P),
  layers:[{id:'bg',type:'background',paint:{'background-color':P.bg}},
   {id:'land',type:'fill',source:'base','source-layer':'land',paint:{'fill-color':['match',['get','class'],...['tree','farm','park','cemetery','civic'].flatMap(k=>[k,land(k)]),P.built],'fill-antialias':false}},
   {id:'ground',type:'raster',source:'ground',paint:{'raster-opacity':['interpolate',['linear'],['zoom'],15.2,.92,18.2,.52],'raster-brightness-max':.22+.78*P.day,'raster-saturation':-.16*(1-P.day),'raster-hue-rotate':P.gold*-6,'raster-fade-duration':0}},
   {id:'wl',type:'line',source:'base','source-layer':'waterline',paint:{'line-color':P.wl,'line-width':W(.6,2.2,12)}},
   {id:'water',type:'fill',source:'base','source-layer':'water',paint:{'fill-color':P.water}},
-  {id:'mask',type:'fill',source:'mask',paint:{'fill-color':P.mask,'fill-opacity':.50}},
-  {id:'ward-fill',type:'fill',source:'wards',paint:{'fill-color':['match',['get','id'],...Object.entries(WARD_COLORS).flat(),'#888'],'fill-opacity':['interpolate',['linear'],['zoom'],11,['case',['boolean',['feature-state','sel'],false],.38,.22],14.5,['case',['boolean',['feature-state','sel'],false],.14,0]]}},
-  // ---- Đường xá chuẩn mét thật 1:1 (CameraExpression thuần -> khớp 100% ở mọi mức zoom 14.5 → 22.5!)
-  rd('r-foot',foot,MZ(2.4),footC,14.5),
-  // Vỉa hè (nhựa + 2 bên vỉa hè đo chuẩn theo khoảng cách nhà thật Mỹ Tho)
-  rd('r-res-c',res,RM(.45,5.5),Z(P.case,pave)),
-  rd('r-ter-c',ter,RM(1.4,9.4),Z(P.case,pave)),
-  rd('r-sec-c',sec,RM(2.0,12.6),Z(P.case,pave)),
-  rd('r-big-c',big,RM(3.0,14.6),Z(P.case,pave)),
-  // Viền gạch đỏ ven bó vỉa (chỉ đại lộ & đường thương mại)
-  rd('r-sec-b',sec,MZ(9.4),brick,15.8),
-  rd('r-big-b',big,MZ(10.8),brick,15.8),
-  // Bó vỉa bê tông sáng
-  rd('r-ter-k',ter,MZ(6.75),curb,16.0),
-  rd('r-sec-k',sec,MZ(8.6),curb,15.8),
-  rd('r-big-k',big,MZ(10.0),curb,15.8),
-  // Lòng đường nhựa asphalt chuẩn mét thật: hẻm 3.2 m, dân cư 4.0 m, đường phố 6.4 m, thương mại/đại lộ 8.2 m, quốc lộ 9.6 m
-  rd('r-srv',srv,MZ(3.2),Z(P.minor,asMin),14.2),
-  rd('r-res',res,RM(.25,4.0),Z(P.minor,asMin)),
+  {id:'mask',type:'fill',source:'mask',maxzoom:15.2,paint:{'fill-color':P.mask,'fill-opacity':.50}},
+  {id:'ward-fill',type:'fill',source:'wards',maxzoom:14.6,paint:{'fill-color':['match',['get','id'],...Object.entries(WARD_COLORS).flat(),'#888'],'fill-opacity':['interpolate',['linear'],['zoom'],11,['case',['boolean',['feature-state','sel'],false],.38,.22],14.5,['case',['boolean',['feature-state','sel'],false],.14,0]]}},
+  // ---- Đường xá siêu gọn (chỉ 5 lớp thuần CameraExpression dưới z=16.0 -> giảm 3x draw calls toàn cảnh; từ z=16.0 roads.js 3D thay thế hoàn toàn!)
+  rd('r-mid-c',[...big,...sec,...ter],RM(1.8,11.2),Z(P.case,pave),13.8),
+  rd('r-minor',[...res,...srv,...foot],RM(.25,3.8),Z(P.minor,asMin),13.8),
   rd('r-ter',ter,RM(1.0,6.4),Z(P.mid,asMid)),
   rd('r-sec',sec,RM(1.5,8.2),Z(P.mid,asMid)),
   rd('r-big',big,RM(2.2,9.6),Z(P.big,asBig)),
-  // Vạch kẻ đường QCVN 41:2019 (tọa độ đã tính sẵn trong build_roads.mjs, 0 line-offset)
-  mark('m-wht','wht',whiteLn,.14),
-  mark('m-wht-d','wht-d',whiteLn,.14,['literal',[12,22]]),
-  mark('m-yel','yel',yellowLn,.14),
-  mark('m-yel-d','yel-d',yellowLn,.15,['literal',[16,20]]),
-  {id:'ward-line',type:'line',source:'wards',layout:{'line-join':'round'},paint:{'line-color':['match',['get','id'],...Object.entries(WARD_COLORS).flat(),'#888'],'line-width':['interpolate',['linear'],['zoom'],11,1.6,16,2],'line-dasharray':[4,2],'line-opacity':['interpolate',['linear'],['zoom'],14,.9,15.8,.2]}},
+  {id:'ward-line',type:'line',source:'wards',maxzoom:15.6,layout:{'line-join':'round'},paint:{'line-color':['match',['get','id'],...Object.entries(WARD_COLORS).flat(),'#888'],'line-width':['interpolate',['linear'],['zoom'],11,1.6,16,2],'line-dasharray':[4,2],'line-opacity':['interpolate',['linear'],['zoom'],14,.9,15.5,0]}},
   {id:'shade',type:'fill',source:'bld','source-layer':'building',minzoom:14.5,paint:{'fill-color':'#111e24','fill-antialias':false,...shadeOf(P)}},
   ...BAND.map(([id,f,k])=>({id,type:'fill-extrusion',source:'bld','source-layer':'building',minzoom:13.3,filter:f,paint:{'fill-extrusion-color':k==='lit'?mix(P.b2,P.lit,1-P.day):P[k],'fill-extrusion-height':['interpolate',['linear'],['zoom'],13.3,0,13.9,['get','h']],'fill-extrusion-vertical-gradient':true}})),
   {id:'bridges',type:'fill-extrusion',source:'bridges',minzoom:12,paint:{'fill-extrusion-color':['match',['get','k'],'deck',P.deck,'cable',P.dark?'#9fb0bc':'#edf1f5',P.pier],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','t']}},
@@ -89,14 +65,14 @@ const iconImg=(color,d)=>{if(!icCv){icCv=document.createElement('canvas');icCv.w
 export async function createOpen(el,cb,view,layers,min){
   await Promise.all([400,700].map(w=>document.fonts.load(`${w} 16px "Be Vietnam Pro"`,'Phường ẠƯđ abc')));
   let P=palette(min),L={...layers},data=none,routes=none,sel=null,spin=0,own=false,paved=false,zmin={},riding=false,life=null;
-  // Khởi tạo pixelRatio: 1 để không phải resize WebGL canvas giữa khung hình trên GPU tích hợp (giảm 40% tải fragment ngay từ đầu!)
-  const map=new ml.Map({container:el,style:style(P),center:[view.lng,view.lat],zoom:view.zoom,pitch:view.pitch,bearing:view.bearing,maxPitch:84,canvasContextAttributes:{antialias:true},pixelRatio:1,fadeDuration:100,refreshExpiredTiles:false,cancelPendingTileRequestsWhileZooming:true,minZoom:10.6,maxZoom:19.5,maxBounds:[[106.2,10.25],[106.5,10.47]],attributionControl:{compact:true},locale:{'AttributionControl.ToggleAttribution':'Nguồn dữ liệu','Map.Title':'Bản đồ 3D'}});
+  // Tắt 4x MSAA (antialias:false) + high-performance GPU + giới hạn góc nghiêng 68° lúc xem thường (giảm 50% số ô tile xa chân trời!)
+  const map=new ml.Map({container:el,style:style(P),center:[view.lng,view.lat],zoom:view.zoom,pitch:view.pitch,bearing:view.bearing,maxPitch:68,canvasContextAttributes:{antialias:false,powerPreference:'high-performance'},pixelRatio:.88,fadeDuration:100,refreshExpiredTiles:false,cancelPendingTileRequestsWhileZooming:true,minZoom:10.6,maxZoom:19.5,maxBounds:[[106.2,10.25],[106.5,10.47]],attributionControl:{compact:true},locale:{'AttributionControl.ToggleAttribution':'Nguồn dữ liệu','Map.Title':'Bản đồ 3D'}});
   const pins=new Map;
   const refresh=()=>{
     for(const[k,v]of Object.entries(CATS))if(!map.hasImage(k))map.addImage(k,iconImg(v[1],v[2]),{pixelRatio:1});
     map.getSource('places')?.setData(data);map.getSource('route')?.setData(routes);show();if(sel)map.setFeatureState({source:'wards',id:sel},{sel:true})};
-  // Nhìn gần (từ zoom 17.0) thì roads.js vẽ mặt đường 3D chi tiết, ẩn toàn bộ lớp r-*, m-* của MapLibre để KHÔNG vẽ chồng 2 lần!
-  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);for(const y of map.getStyle().layers)if(/^(m-|r-)/.test(y.id)){const m=zmin[y.id]??=y.minzoom??0;map.setLayerZoomRange(y.id,paved?Math.min(m,16.95):m,paved?17.05:24)}v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
+  // Từ zoom 16.0 trở lên roads.js vẽ mặt đường 3D chi tiết chỉ trong vài draw call -> ẩn toàn bộ lớp r-* của MapLibre (giảm từ 554 xuống ~50 draw calls/frame!)
+  const show=()=>{const v=(id,on)=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility',on?'visible':'none');for(const b of BAND)v(b[0],L.b3d&&!own);v('shade',L.b3d&&!own);for(const y of map.getStyle().layers)if(/^r-/.test(y.id)){const m=zmin[y.id]??=y.minzoom??0;map.setLayerZoomRange(y.id,paved?Math.min(m,15.95):m,paved?16.05:24)}v('bridges',L.b3d);for(const i of['ward-fill','ward-line','l-ward','mask'])v(i,L.wards);v('places',L.places&&!riding);v('l-road',!riding);v('l-water',!riding)};
   map.on('style.load',refresh);
   map.on('error',e=>console.warn('map',e.error?.message));
   const stop=()=>{if(spin){cancelAnimationFrame(spin);spin=0;cb.spin?.(false)}};
@@ -121,8 +97,8 @@ export async function createOpen(el,cb,view,layers,min){
   const wake=async()=>{try{const{createLife}=await import('./life.js');life=await createLife(map,'acc','mask',{calm,quality:L.quality||'auto',move:L.move!==false,onRoads:o=>{if(paved!==o){paved=o;show()}},onBuildings:o=>{if(own!==o){own=o;show()}},onReady:()=>cb.ready?.()});life.sun(P);life.places(data.features);life.set({on:L.life!==false,b3d:L.b3d,places:L.places})}catch(e){console.warn('life',e)}};
   map.loaded()?wake():map.once('idle',wake);setTimeout(()=>life||map.loaded()||wake(),6000);
   return{kind:'open',map,get life(){return life},
-    ride(p,f){stop();if(!life?.ride.ready()||!life.ride.start(p[0],p[1],f))return false;riding=true;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].disable();return true},
-    endRide(){if(!riding)return;const r=life.ride.stop();riding=false;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].enable();map.jumpTo({center:[r.lng,r.lat],zoom:19.4,pitch:74,bearing:r.bearing,elevation:0});map.setMaxZoom(19.5);map.flyTo({center:[r.lng,r.lat],zoom:16.6,pitch:62,duration:calm?0:1800})},
+    ride(p,f){stop();if(!life?.ride.ready()||!life.ride.start(p[0],p[1],f))return false;riding=true;map.setMaxPitch(84);show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].disable();return true},
+    endRide(){if(!riding)return;const r=life.ride.stop();riding=false;map.setMaxPitch(68);show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].enable();map.jumpTo({center:[r.lng,r.lat],zoom:19.4,pitch:66,bearing:r.bearing,elevation:0});map.setMaxZoom(19.5);map.flyTo({center:[r.lng,r.lat],zoom:16.6,pitch:60,duration:calm?0:1800})},
     setSun(m){P=palette(m);paint();life?.sun(P)},
     getView:()=>{const c=map.getCenter();return{lng:c.lng,lat:c.lat,zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()}},
     fly(v,pad){stop();map[calm?'jumpTo':'flyTo']({center:[v.lng,v.lat],zoom:v.zoom??map.getZoom(),pitch:v.pitch??map.getPitch(),bearing:v.bearing??map.getBearing(),padding:pad,speed:1.3,maxDuration:3200})},

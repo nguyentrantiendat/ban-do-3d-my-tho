@@ -75,5 +75,5 @@ export function createRoads({front,sm,u,frustum}){
     for(const t of T.values())tiles.push({x:t.x*1e3+500,y:t.y*1e3+500,make(){this.m=[mesh(t,t.w,t.dw,true),mesh(t,t.r,t.dr,false),mesh(t,t.b,[],false,true)].filter(Boolean)},m:null});
   }
   let mkT=0;
-  return{build,mats:()=>[mR,mW,mB],ready:()=>tiles.length>0,update(x,y,zoom,paused=false){group.visible=zoom>17.0&&tiles.length>0;if(!group.visible)return;let b=null,bd=1500;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1100;const v=d<2400&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(!paused&&d<bd){bd=d;b=t}}const now=performance.now();if(b&&now-mkT>180){mkT=now;b.make()}}};
+  return{build,mats:()=>[mR,mW,mB],ready:()=>tiles.length>0,update(x,y,zoom,paused=false,q=1){group.visible=zoom>16.0&&tiles.length>0;if(!group.visible)return;let b=null,bd=q>1?1800:1200,vr=q>1?2600:1600;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1050;const v=d<vr&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(!paused&&d<bd){bd=d;b=t}}const now=performance.now();if(b&&now-mkT>140){mkT=now;b.make()}}};
 }

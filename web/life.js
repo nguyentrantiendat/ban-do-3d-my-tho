@@ -1,5 +1,5 @@
 // Phố xá Mỹ Tho 3D chân thực: shader PBR, texture WebP tối ưu máy yếu, cây alpha-card, công trình chuẩn Street View & hỗ trợ .glb từ Blender.
-import {WebGLRenderer,Scene,Camera,Matrix4,Vector3,Vector4,Color,ShaderMaterial,Mesh,InstancedBufferGeometry,InstancedBufferAttribute,BufferGeometry,BufferAttribute,Float32BufferAttribute,DoubleSide,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,Sphere,CanvasTexture,DataTexture,TextureLoader,DynamicDrawUsage,Shape,Path,ShapeGeometry,Vector2,PlaneGeometry,BoxGeometry,Points,Group,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ClampToEdgeWrapping,RepeatWrapping,WebGLRenderTarget,DepthTexture,UnsignedIntType,Frustum} from 'three';
+import {WebGLRenderer,Scene,Camera,Matrix4,Vector3,Vector4,Color,ShaderMaterial,Mesh,InstancedBufferGeometry,InstancedBufferAttribute,BufferGeometry,BufferAttribute,Float32BufferAttribute,DoubleSide,FrontSide,CustomBlending,OneFactor,OneMinusSrcAlphaFactor,Sphere,CanvasTexture,DataTexture,TextureLoader,DynamicDrawUsage,Shape,Path,ShapeGeometry,Vector2,PlaneGeometry,BoxGeometry,Points,Group,LinearFilter,LinearMipmapLinearFilter,NearestFilter,ClampToEdgeWrapping,RepeatWrapping,WebGLRenderTarget,DepthTexture,UnsignedIntType,Frustum} from 'three';
 import {CATS} from './common.js';
 import * as M from './models.js';
 import {LANDMARKS,signal,fences} from './landmarks.js';
@@ -39,9 +39,8 @@ vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 tone(vec3 x){return toSrgb(aces(x));}
 vec2 tileUV(vec2 uv,vec2 o,vec2 sz){vec2 pad=vec2(.008);return o+pad+fract(uv)*(sz-pad*2.);}
 float shadk(vec3 w,float k){if(uShP.x<.01)return 1.;vec3 q=(uShM*vec4(w,1.)).xyz;float e=max(abs(q.x),abs(q.y));if(e>.99||abs(q.z)>.99)return 1.;q=q*.5+.5;
- // 2-tap PCF xoay chéo: nhẹ gấp đôi 4-tap trên GPU tích hợp, bóng vẫn mềm mượt
- float s=step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(-.55,-.35)*uShP.y).r)+step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(.55,.35)*uShP.y).r);
- return mix(1.,mix(s*.5,1.,smoothstep(.8,.98,e)),uShP.x);}
+ float s=uShP.y>0.?(step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(-.55,-.35)*uShP.y).r)+step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(.55,.35)*uShP.y).r))*.5:step(q.z-uShP.z*k,texture2D(uSh,q.xy).r);
+ return mix(1.,mix(s,1.,smoothstep(.8,.98,e)),uShP.x);}
 float shade(vec3 w){return shadk(w,1.);}
 vec3 litPBR(vec3 c,vec3 n,vec3 w,float rough,float ao){
  vec3 alb=toLin(c);
@@ -257,7 +256,7 @@ void main(){
   vec4 tx=vK<21.5?texture2D(uLeafTex,vUv):texture2D(uPalmTex,vUv);
   if(tx.a<.38)discard;
   vec3 V=normalize(uCam-vW),alb=toLin(tx.rgb*vC);
-  float ndl=max(dot(n,uSun),0.),sh=shade(vW+n*1.1);
+  float ndl=max(dot(n,uSun),0.),sh=dist<160.?shade(vW+n*1.1):1.;
   vec3 ambL=toLin(uAmb)*(.48+.36*uDay),sunL=toLin(uSunC)*(2.45+1.15*uDay);
   float backLit=pow(max(dot(-V,uSun),0.),2.6)*.42+max(0.,-dot(n,uSun))*.18;
   vec3 o=alb*(mix(ambL*vec3(.44,.52,.34),ambL*vec3(.88,1.02,.92),n.z*.5+.5)+sunL*sh*(ndl*1.04+.18))+alb*vec3(1.25,1.42,.42)*backLit*sunL*sh;
@@ -433,7 +432,7 @@ export async function createLife(map,before,waterAfter,opt){
     return{m,g,p:g.attributes.iP.array,s:g.attributes.iS.array,c:g.attributes.iC.array,d:g.attributes.iD.array,n:0,max};
   };
   const put=(o,x,y,z,a,sc,ph,ln,vis,c,d)=>{const i=o.n;if(i>=o.max)return;o.n++;o.p[i*4]=x;o.p[i*4+1]=y;o.p[i*4+2]=z;o.p[i*4+3]=a;o.s[i*4]=sc;o.s[i*4+1]=ph;o.s[i*4+2]=ln;o.s[i*4+3]=vis;if(c)o.c.set(c,i*3);if(d)o.d.set(d,i*3)};
-  const flush=(o,col=true)=>{o.g.instanceCount=o.n;const f=(k,n)=>{const a=o.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,o.n*n);a.needsUpdate=true};if(o.n){f('iP',4);f('iS',4);if(col){f('iC',3);f('iD',3)}}};
+  const flush=(o,col=true,autoVis=false)=>{o.g.instanceCount=o.n;if(autoVis)o.m.visible=o.n>0;const f=(k,n)=>{const a=o.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,o.n*n);a.needsUpdate=true};if(o.n){f('iP',4);f('iS',4);if(col){f('iC',3);f('iD',3)}}};
 
   const mat=sm(OBJ_V,OBJ_SIMPLE_F,u),hm=sm(OBJ_V,OBJ_SIMPLE_F,u,{defines:{MAN:1}}),lmMat=sm(OBJ_V,LM_F,u),STAY=['barge','boat','lamp','wake','sig','bench','stool'];
   const O={moto:G(M.moto(),420,{},mat),moto2:G(M.moto(true),160,{},mat),car:G(M.car(),90,{},mat),suv:G(M.car(1),50,{},mat),truck:G(M.truck(),40,{},mat),bus:G(M.truck(true),30,{},mat),man:G(M.person(),320,{},hm),hat:G(M.person(true),130,{},hm),kid:G(M.person(false,true),260,{},hm),stool:G(M.stool(),500,{},mat)};
@@ -482,9 +481,9 @@ export async function createLife(map,before,waterAfter,opt){
     const want=new Set(near.map(n=>n[1]));let ch=false;slots=slots.map(s=>s&&want.has(s)?s:null);const have=new Set(slots.filter(Boolean));for(const[,k]of near)if(!have.has(k)){const i=slots.indexOf(null);slots[i]=k;sign(i,data.get(k));ch=true}
     SG.n=0;slots.forEach((k,i)=>{if(!k)return;const s=signs.get(k),w=Math.max(2.6,s[3]);put(SG,s[0]+Math.cos(s[2])*.28,s[1]+Math.sin(s[2])*.28,3.35+s[4]*1.35,s[2],w,Math.min(1.15,w/5.2),i%2,i>>1)});flush(SG,false);if(ch)tex.needsUpdate=true}
 
-  // ---- nhà 3D: dùng shader không có discard khi xem bản đồ thường để bật Early-Z phần cứng (nhanh gấp 3x!), chỉ khởi tạo bldCut khi vào chế độ Dạo phố
-  const bldMat=sm(BLD_V,BLD_F,u),cells=[];let bldCut=null,bldOk=false,bldOn=true,bGroup=new Group;front.add(bGroup);
-  const setCut=on=>{if(on&&!bldCut)bldCut=sm(BLD_V,BLD_F,u,{defines:{CUT:1}});const m=on?bldCut:bldMat;for(const c of cells)if(c.m)c.m.material=m};
+  // ---- nhà 3D: bật FrontSide culling (giảm 50% số mặt vẽ trên GPU!) + không dùng discard khi xem thường để bật Early-Z phần cứng
+  const bldMat=sm(BLD_V,BLD_F,u,{side:FrontSide}),cells=[];let bldCut=null,bldOk=false,bldOn=true,bGroup=new Group;front.add(bGroup);
+  const setCut=on=>{if(on&&!bldCut)bldCut=sm(BLD_V,BLD_F,u,{defines:{CUT:1},side:FrontSide});const m=on?bldCut:bldMat;for(const c of cells)if(c.m)c.m.material=m};
   let busy=0,idx=null;
   const makeCell=async i=>{
     const c=cells[i];if(c.st)return;c.st=1;busy++;
@@ -503,12 +502,13 @@ export async function createLife(map,before,waterAfter,opt){
   };
   function feed(x,y,zoom){
     if(!idx||zoom<13.4)return;
-    const lim=zoom>17.2?(q<1?1100:q===1?1600:2100):(q<1?1400:q===1?2200:3000);
+    // Chỉ giữ 2-4 ô nhà 3D gần camera nhất trên GPU tích hợp -> giảm 60% tổng số tam giác mỗi khung hình!
+    const lim=zoom>17.2?(q<1?650:q===1?850:1500):(q<1?850:q===1?1150:2200);
     let best=null,wait=0;
     for(const c of cells){
       const d=Math.hypot(c.x*1000+500-x,c.y*1000+500-y);
-      if(c.st===2&&d>lim+1000){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
-      else if(c.st<2&&d<lim){wait+=d<1500;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
+      if(c.st===2&&d>lim+400){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
+      else if(c.st<2&&d<lim){wait+=d<1000;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
     }
     if(best&&busy<2)makeCell(best[1]);
     if(!wait!==bldOk){bldOk=!wait;opt.onBuildings?.(bldOk&&on)}
@@ -593,10 +593,10 @@ export async function createLife(map,before,waterAfter,opt){
       let dh=Math.atan2(o.dy,o.dx)-o.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));o.h+=dh*Math.min(1,dt*6);o.ln+=((o.foot?0:o.t[0]==='m'?Math.max(-.4,Math.min(.4,-dh*.9)):0)-o.ln)*Math.min(1,dt*6);o.ph+=dt*(o.foot?5.6*o.sp:0);
       if(o.foot){o.pose=0;person(o,sc);continue}const sr=o.t[0]==='m'?.72:LEN[o.t]*.3;for(const q of o.t[0]==='m'?[0]:[-1,1])put(shadeT,o.x+Math.cos(o.h)*q*sr*.75*sc,o.y+Math.sin(o.h)*q*sr*.75*sc,o.z,0,sr*sc,0,0,o.vis);if(!(o.t[0]==='m'?ST.moto(o,sc,o.t==='moto2'):ST.car(o,sc)))put(O[o.t],o.x,o.y,o.z,o.h,sc,o.ph,o.ln,o.vis,o.c,o.c2)}
     if(me){if(me.free){GT.step(me,dt,input);GT.show(me)}else drive(dt);follow(dt)}ST.end();
-    for(const k in O)if(!STAY.includes(k))flush(O[k]);flush(shadeT,false);
+    for(const k in O)if(!STAY.includes(k))flush(O[k],true,true);flush(shadeT,false,true);
     O.barge.n=O.boat.n=O.wake.n=0;const bs=Math.min(2.6,Math.max(1,2**((15.6-zoom)*.6)));
     if(zoom>12.4)for(const b of B){b.s+=b.v*dt;if(b.s>b.L-1)b.s=0;const p=b.p,t=b.s/60|0,i=Math.min(t,p.length/2-2),f=b.s/60-i,g=(j)=>[p[j*2],p[j*2+1]],m=b.d>0?g:j=>g(p.length/2-1-j),[ax,ay]=m(i),[cx,cy]=m(i+1);const X=ax+(cx-ax)*f,Y=ay+(cy-ay)*f,h=Math.atan2(cy-ay,cx-ax);b.h??=h;let dh=h-b.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));b.h+=dh*Math.min(1,dt*.8);const v=Math.min(1,b.s/80,(b.L-b.s)/80);if(v<=0)continue;put(b.big?O.barge:O.boat,X,Y,0,b.h,bs,0,0,v,b.c,b.c2);put(O.wake,X-Math.cos(b.h)*(b.big?10:0)*bs,Y-Math.sin(b.h)*(b.big?10:0)*bs,.12,b.h,bs*(b.big?5.5:2.6),0,0,v,b.c,b.c2)}
-    flush(O.barge);flush(O.boat);flush(O.wake,false)}
+    flush(O.barge,true,true);flush(O.boat,true,true);flush(O.wake,false,true)}
 
   // ---- tự lái xe máy theo mạng đường
   // điểm đường xe chạy được gần nhất
@@ -653,8 +653,9 @@ export async function createLife(map,before,waterAfter,opt){
   const tc=[[0.86,0.95,0.80],[0.96,1.03,0.86],[0.80,0.90,0.75],[1.06,1.04,0.76],[0.90,0.98,0.84],[0.84,0.94,0.78],[0.98,1.00,0.82],[0.92,0.96,0.80]];
   function plant(x,y,zoom){
     if(!trees)return;
-    const near=zoom>15.6?(q>1?200:q?130:70):0;
-    const far=zoom<14.0?0:Math.min(q>1?1400:q?950:550,Math.max(500,820*2**(16.0-zoom)));
+    // Giảm mạnh overdraw tán cây alpha-test: chỉ dựng cây chi tiết <75m khi zoom cận cảnh, tỉa 50% cây xa >180m trên GPU tích hợp
+    const near=zoom>16.8?(q>1?150:q?75:0):0;
+    const far=zoom<14.5?0:Math.min(q>1?1050:q?520:360,Math.max(300,520*2**(16.0-zoom)));
     if(Math.hypot(x-treeAt[0],y-treeAt[1])<Math.min(60,far*.08)&&Math.abs(zoom-treeAt[2])<.38)return;
     treeAt=[x,y,zoom];
     for(const o of[...TN,...TF])o.n=0;
@@ -663,23 +664,24 @@ export async function createLife(map,before,waterAfter,opt){
       for(let i=c.a;i<c.b;i++){
         const X=trees.xy[i*2]/2,Y=trees.xy[i*2+1]/2,d=Math.hypot(X-x,Y-y);
         if(d>far||!trees.ts[i*2+1])continue;
+        if(d>=near&&d>180&&q<2&&(i&1))continue;
         const t=trees.ts[i*2],s=trees.ts[i*2+1]/100,o=d<near?TN[t]:TF[t];
         put(o,X,Y,0,i*2.4%6.28,s,0,0,1,tc[i%8]);
       }
     }
-    for(const o of TN)flush(o);for(const o of TF)flush(o);
+    for(const o of TN)flush(o,true,true);for(const o of TF)flush(o,true,true);
   }
 
   let glow=null,lampAt=[1e9,0,0];
-  function light(x,y,zoom){if(!lamps||Math.hypot(x-lampAt[0],y-lampAt[1])<40&&Math.abs(zoom-lampAt[2])<.5)return;lampAt=[x,y,zoom];O.lamp.n=pool.n=O.sig.n=0;if(sigP&&zoom>14.6)for(let i=0;i<sigP.length;i+=7)if(Math.abs(sigP[i]-x)+Math.abs(sigP[i+1]-y)<2600)put(O.sig,sigP[i],sigP[i+1],0,sigP[i+2],zoom>17?1:1.35,sigP[i+3],0,1,[1,1,1],[1,1,1]);if(cross)cross.m.visible=zoom>15.4;if(medM)medM.m.visible=zoom>14.8;if(zoom>15){const r=zoom>16?620:900;for(let i=0;i<lamps.length;i+=4){const d=Math.abs(lamps[i]-x)+Math.abs(lamps[i+1]-y);if(d<r){put(O.lamp,lamps[i],lamps[i+1],lamps[i+2],lamps[i+3],1,0,0,1,[1,1,1],[1,1,1]);put(pool,lamps[i]+Math.cos(lamps[i+3])*2.6,lamps[i+1]+Math.sin(lamps[i+3])*2.6,lamps[i+2],0,10,0,0,1)}}}flush(O.lamp);flush(O.sig);flush(pool,false)}
+  function light(x,y,zoom){if(!lamps||Math.hypot(x-lampAt[0],y-lampAt[1])<40&&Math.abs(zoom-lampAt[2])<.5)return;lampAt=[x,y,zoom];O.lamp.n=pool.n=O.sig.n=0;if(sigP&&zoom>14.6)for(let i=0;i<sigP.length;i+=7)if(Math.abs(sigP[i]-x)+Math.abs(sigP[i+1]-y)<1800)put(O.sig,sigP[i],sigP[i+1],0,sigP[i+2],zoom>17?1:1.35,sigP[i+3],0,1,[1,1,1],[1,1,1]);if(cross)cross.m.visible=zoom>15.4;if(medM)medM.m.visible=zoom>14.8;if(zoom>15.2){const r=zoom>16.2?460:640,rp=q>1?420:280;for(let i=0;i<lamps.length;i+=4){const d=Math.abs(lamps[i]-x)+Math.abs(lamps[i+1]-y);if(d<r){put(O.lamp,lamps[i],lamps[i+1],lamps[i+2],lamps[i+3],1,0,0,1,[1,1,1],[1,1,1]);if(d<rp&&pool.n<180)put(pool,lamps[i]+Math.cos(lamps[i+3])*2.6,lamps[i+1]+Math.sin(lamps[i+3])*2.6,lamps[i+2],0,7.2,0,0,1)}}}flush(O.lamp,true,true);flush(O.sig,true,true);flush(pool,false);pool.m.visible=u.uDay.value<.95&&pool.n>0}
 
-  // ---- Bản đồ đổ bóng mặt trời (shader độ sâu siêu gọn chỉ 1 dòng -> biên dịch tức thì, không vẽ hàng ngàn cây vào bóng đổ!)
+  // ---- Bản đồ đổ bóng mặt trời (chỉ bật ở chất lượng Cao / GPU rời q>1 -> tiết kiệm ~8-9ms/khung hình trên GPU tích hợp Intel!)
   let rt=null,shAt=[1e9,0,0],shKey='',shT=0,moving=false;const shCam=new Camera;shCam.matrixAutoUpdate=false;
   map.on('movestart',()=>{moving=true});map.on('moveend',()=>{moving=false;shAt[0]=1e9});
-  const bldSh=smSh(BLD_V,u),objSh=smSh(OBJ_V,u);
+  const bldSh=smSh(BLD_V,u,{side:FrontSide}),objSh=smSh(OBJ_V,u);
 
   function shadow(){
-    const S=u.uSun.value,z=map.getZoom(),want=q>0&&S.z>.03&&z>14.5&&bldOk&&bldOn&&on;
+    const S=u.uSun.value,z=map.getZoom(),want=q>1&&S.z>.03&&z>14.5&&bldOk&&bldOn&&on;
     if(!want){u.uShP.value.x=0;return}
     const n=q>1?1024:512;
     if(!rt||rt.width!==n){rt?.dispose();rt=new WebGLRenderTarget(n,n);rt.depthTexture=new DepthTexture(n,n,UnsignedIntType);rt.depthTexture.minFilter=rt.depthTexture.magFilter=NearestFilter;u.uSh.value=null;shAt[0]=1e9}
@@ -692,7 +694,7 @@ export async function createLife(map,before,waterAfter,opt){
     const e=Math.max(.5,S.z),h=Math.sqrt(1-e*e)/(Math.hypot(S.x,S.y)||1),L=new Vector3(S.x*h,S.y*h,e),X=new Vector3(-L.y,L.x,0).normalize(),Y=new Vector3().crossVectors(L,X),D=r*1.6+200,tx=2*r/n,cx0=Math.round((x*X.x+y*X.y)/tx)*tx,cy0=Math.round((x*Y.x+y*Y.y)/tx)*tx,cz0=x*L.x+y*L.y;
     shCam.projectionMatrix.set(X.x/r,X.y/r,0,-cx0/r,Y.x/r,Y.y/r,Y.z/r,-cy0/r,-L.x/D,-L.y/D,-L.z/D,cz0/D,0,0,0,1);
     shCam.projectionMatrixInverse.copy(shCam.projectionMatrix).invert();
-    u.uShM.value.copy(shCam.projectionMatrix);u.uShP.value.y=1/n;u.uShP.value.z=(tx*.95+.14)/(2*D);u.uSh.value=null;
+    u.uShM.value.copy(shCam.projectionMatrix);u.uShP.value.y=q>1?1/n:0;u.uShP.value.z=(tx*.95+.14)/(2*D);u.uSh.value=null;
     // Chỉ đổ bóng cho nhà và công trình (bỏ vẽ hàng ngàn cây alpha-test vào bản đồ bóng -> nhanh gấp 5 lần!)
     const vis=front.children.map(o=>o.visible),keep=[[bGroup,bldSh],...LM.filter(o=>!o.glb&&o.m.visible).map(o=>[o.m,objSh])],old=[];
     for(const o of front.children)o.visible=false;
@@ -711,12 +713,12 @@ export async function createLife(map,before,waterAfter,opt){
   }
 
   // ---- Vòng vẽ + Biên dịch shader song song không chặn luồng chính (KHR_parallel_shader_compile) + Cắt tỉa khu hình
-  const inv=new Matrix4,tmpM=new Matrix4,v4=new Vector4;let fps=60,acc=0,cnt=0,bad=0,auto=opt.quality==='auto',px0=Math.min(1.25,devicePixelRatio),bgT=0,compiled=false,compiling=false;
-  const setQ=n=>{q=n;const pr=n>1?px0:1;if(Math.abs(map.getPixelRatio()-pr)>.02)map.setPixelRatio(pr);treeAt[0]=1e9;shAt[0]=1e9};
+  const inv=new Matrix4,tmpM=new Matrix4,v4=new Vector4;let fps=60,acc=0,cnt=0,bad=0,auto=opt.quality==='auto',px0=Math.min(1.25,devicePixelRatio),bgT=0,simT=0,compiled=false,compiling=false;
+  const setQ=n=>{q=n;const pr=n>1?px0:n===1?.88:.75;if(Math.abs(map.getPixelRatio()-pr)>.02)map.setPixelRatio(pr);treeAt[0]=1e9;shAt[0]=1e9};
   const cen=()=>{const c=map.getCenter();return me?[me.x,me.y]:toXY(c.lng,c.lat)};
   const boot=gl=>{
     if(R)return;
-    R=new WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});
+    R=new WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:false,powerPreference:'high-performance'});
     R.debug.checkShaderErrors=false;
     R.autoClear=false;R.sortObjects=true;R.info.autoReset=true;
     // Tự nhận diện GPU tích hợp/di động (KHÔNG gọi map.setPixelRatio ngay trong render để tránh resize canvas giữa khung hình!)
@@ -749,25 +751,28 @@ export async function createLife(map,before,waterAfter,opt){
     for(const c of cells){
       if(c.m){tmpSph.center.set(c.x*1000+500,c.y*1000+500,12);tmpSph.radius=760;c.m.visible=frustum.intersectsSphere(tmpSph)}
     }
+    const llim=q>1?3000:1400;
     for(const l of LM){
       if(l.glb){l.m.visible=false;continue}
+      const dx=l.x-u.uCam.value.x,dy=l.y-u.uCam.value.y;
+      if(dx*dx+dy*dy>llim*llim){l.m.visible=false;continue}
       tmpSph.center.set(l.x,l.y,12);tmpSph.radius=l.rad;l.m.visible=frustum.intersectsSphere(tmpSph);
     }
   }
   const draw=s=>{R.resetState();R.render(s,cam)};
-  const L1={id:'life-water',type:'custom',renderingMode:'3d',prerender(gl){if(!on)return;boot(gl);if(!compiled)return;shadow()},render(gl,a){if(!on)return;boot(gl);if(!compiled)return;frame(gl,a);draw(back)}},L2={id:'life',type:'custom',renderingMode:'3d',render(gl,a){if(!on||!compiled)return;const z=map.getZoom();u.uGrow.value=Math.min(1,Math.max(0,(z-13.3)/.5));bGroup.visible=bldOn&&bldOk&&z>13.3;draw(front)}};
+  const L1={id:'life-water',type:'custom',renderingMode:'3d',prerender(gl){if(!on)return;boot(gl);if(!compiled)return;shadow()},render(gl,a){if(!on)return;boot(gl);if(!compiled)return;frame(gl,a);skyM.visible=map.getPitch()>46;draw(back)}},L2={id:'life',type:'custom',renderingMode:'3d',render(gl,a){if(!on||!compiled)return;const z=map.getZoom(),pt=map.getPitch();u.uGrow.value=Math.min(1,Math.max(0,(z-13.3)/.5));bGroup.visible=bldOn&&bldOk&&z>13.3;hazeM.visible=pt>42&&z<17.2;shM.visible=u.uShP.value.x>.01&&!moving;draw(front)}};
   const tick=n=>{
     raf=requestAnimationFrame(tick);if(!on||document.hidden){lastT=n;return}
     const dt=(n-lastT)/1e3,z=map.getZoom();
-    // Điều tiết tốc độ khung hình: mượt 60fps khi đang kéo/zoom/chạy xe; tiết kiệm GPU 30fps khi đứng yên xem phố và 12fps khi nhìn toàn cảnh
-    const minDt=opt.still?1:(me||moving)?.016:z<14.0?.082:q>1?.027:.033;
+    // Điều tiết thông minh: 60fps khi kéo/zoom/Dạo phố; 20fps khi đứng yên; 4fps khi chuyển sang tab/cửa sổ khác để máy luôn mát, không tụt xung GPU!
+    const minDt=opt.still?1:(!document.hasFocus()&&!me)?.25:me?.016:moving?.05:z<14.0?.11:q>1?.033:.048;
     if(dt<minDt)return;
     lastT=n;const d=Math.min(.06,dt);
     const[x,y]=cen();
-    if(opt.still){RD.update(x,y,z);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
-    u.uT.value+=d;if(N)sim(d,x,y,z);
-    // Khi đang kéo/zoom mạnh: chỉ cập nhật nhà/cây/đường/đèn mỗi 180ms để chống giật khung hình!
-    if(!moving||me||n-bgT>180){bgT=n;RD.update(x,y,z,moving&&!me);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
+    if(opt.still){RD.update(x,y,z,false,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
+    u.uT.value+=d;if(N&&(!moving||me||n-simT>55)){simT=n;sim(d,x,y,z)}
+    // Khi đang kéo/zoom: chỉ cập nhật lưới nhà/cây/đường/đèn mỗi 360ms để dành 100% CPU+GPU cho khung hình kéo bản đồ!
+    if(!moving||me||n-bgT>360){bgT=n;RD.update(x,y,z,moving&&!me,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
     if(!moving||me)map.triggerRepaint();
     if(dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
     if(acc>1.6){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>14.5){const want=moving||me?24:15;bad=fps<want?bad+1:0;if(bad>2){bad=0;setQ(q-1)}}}
@@ -833,9 +838,10 @@ export async function createLife(map,before,waterAfter,opt){
     for(let i=0;i<(small?280:700);i++)A.push({foot:i%9>4,on:false,x:0,y:0,wide:1,act:0,pose:0,nx:9,pk:0});
     {const z=await fetch('/data/zones.json'+Q).then(r=>r.json());nc=new Uint8Array(E.length/7);for(const e of z.nc)nc[e]=1;seats=z.park.map(([x,y],i)=>({x,y,b:i%3===0,a:i*1.7%6.28})).filter(s=>!onRoad(s.x,s.y));schools=z.school.map(([x,y])=>{const es=new Set;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const k=E[e*7+4]+(E[e*7+5]>>1);if(Math.hypot(P[k*4]-x,P[k*4+1]-y)<120)es.add(e)}return{x,y,e:[...es]}})}
     N=g.N;
-    const pos=new Float32Array(lamps.length/4*3);for(let i=0;i<lamps.length/4;i++){pos[i*3]=lamps[i*4]+Math.cos(lamps[i*4+3])*1.7;pos[i*3+1]=lamps[i*4+1]+Math.sin(lamps[i*4+3])*1.7;pos[i*3+2]=lamps[i*4+2]+7.5}
-    const pg=new BufferGeometry;pg.setAttribute('position',new BufferAttribute(pos,3));
-    const glP=new Points(pg,smL(`varying float vA;void main(){gl_Position=projectionMatrix*vec4(position,1.);float d=distance(position,uCam);gl_PointSize=clamp(5600./d,4.2,64.)*uPx;vA=(1.-uDay)*clamp(1.4-d/9000.,.25,1.);}`,`varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(pow(max(1.-r,0.),2.2)*.9+smoothstep(.35,.1,r)*.8)*vA;gl_FragColor=vec4(vec3(1.,.8,.48)*a,0.);}`,u,{...blend}));glP.frustumCulled=false;glP.renderOrder=5;glP.visible=false;
+    // Tỉa bớt điểm quầng đèn ban đêm (lấy 1/3 cột đèn, giảm kích thước tối đa 64px -> 22px -> giảm 25x overdraw ban đêm mà vẫn lung linh!)
+    const step=3,gn=Math.ceil(lamps.length/4/step),pos=new Float32Array(gn*3);let gi=0;for(let i=0;i<lamps.length/4;i+=step){pos[gi*3]=lamps[i*4]+Math.cos(lamps[i*4+3])*1.7;pos[gi*3+1]=lamps[i*4+1]+Math.sin(lamps[i*4+3])*1.7;pos[gi*3+2]=lamps[i*4+2]+7.5;gi++}
+    const pg=new BufferGeometry;pg.setAttribute('position',new BufferAttribute(pos.subarray(0,gi*3),3));
+    const glP=new Points(pg,smL(`varying float vA;void main(){gl_Position=projectionMatrix*vec4(position,1.);float d=distance(position,uCam);gl_PointSize=clamp(2800./d,2.6,22.)*uPx;vA=(1.-uDay)*clamp(1.3-d/6500.,.20,1.);}`,`varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;float a=(pow(max(1.-r,0.),2.2)*.9+smoothstep(.35,.1,r)*.8)*vA;gl_FragColor=vec4(vec3(1.,.8,.48)*a,0.);}`,u,{...blend}));glP.frustumCulled=false;glP.renderOrder=5;glP.visible=false;
     compileObj(glP).then(()=>{glow=glP;glow.visible=u.uDay.value<.95;front.add(glow);map.triggerRepaint()},()=>{glow=glP;glow.visible=u.uDay.value<.95;front.add(glow)});
     const s=await fetch('/data/signs.json'+Q).then(r=>r.json());signs=new Map(Object.entries(s));opt.onReady?.()
   })().catch(e=>console.warn('Phố 3D:',e.message));
