@@ -1,5 +1,6 @@
 // Mô hình khối low-poly tối ưu có tọa độ UV & cây alpha-card chân thực. Trục x là hướng đi, z là lên trên, đơn vị mét.
 import {BufferGeometry,Float32BufferAttribute,IcosahedronGeometry} from 'three';
+const ICO=[0,1,2].map(d=>new IcosahedronGeometry(1,d));
 export const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
 
 // Mã vật liệu k (lưu trong aCol.a):
@@ -7,19 +8,39 @@ export const hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255);
 // 10 Chùa Vĩnh Tràng (vữa vàng + khảm gốm), 11 Nhà thờ (vữa vàng kem + cột trắng), 12 Đá/tường trắng tân cổ điển (Vincom/UBND)
 // 13 Đá chẻ bazan xám đậm, 14 Đá granite đỏ đánh bóng, 15 Ngói đất nung âm dương, 16 Tôn xanh, 17 Tôn đỏ, 18 Mái bê tông
 // 19 Vỏ cây thân gỗ, 20 Vỏ thân dừa có đốt, 21 Tán lá cây alpha-card, 22 Tàu lá dừa alpha-card, 23 Màn hình LED
-export function kit(){
-  const P=[],C=[],S=[],NN=[],UV=[],Z=[0,0,0];
-  const autoUv=(a,b,c)=>{
-    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
-    const nx=Math.abs(uy*vz-uz*vy),ny=Math.abs(uz*vx-ux*vz),nz=Math.abs(ux*vy-uy*vx);
-    const sc=0.22; // 1 ô texture ~4.5m thực tế
-    if(nz>=nx&&nz>=ny)return[[a[0]*sc,a[1]*sc],[b[0]*sc,b[1]*sc],[c[0]*sc,c[1]*sc]];
-    if(nx>=ny)return[[a[1]*sc,a[2]*sc],[b[1]*sc,b[2]*sc],[c[1]*sc,c[2]*sc]];
-    return[[a[0]*sc,a[2]*sc],[b[0]*sc,b[2]*sc],[c[0]*sc,c[2]*sc]];
+// Bộ dựng hình siêu tốc bằng Float32Array (không tạo mảng rác / không GC freeze khi dựng công trình, hàng rào, bờ kè!)
+export function kit(initCap=1024){
+  let cap=initCap,n=0;
+  let P=new Float32Array(cap*3),C=new Float32Array(cap*4),S=new Float32Array(cap),NN=new Float32Array(cap*3),UV=new Float32Array(cap*2);
+  const grow=()=>{
+    const nc=cap*2;
+    const cp=(a,k)=>{const b=new Float32Array(nc*k);b.set(a);return b};
+    P=cp(P,3);C=cp(C,4);S=cp(S,1);NN=cp(NN,3);UV=cp(UV,2);cap=nc;
   };
   const tri=(a,b,c,col,k=0,sw=0,nn,uv)=>{
-    const t=uv||autoUv(a,b,c);
-    [a,b,c].forEach((p,i)=>{P.push(...p);C.push(...col,k);S.push(sw);NN.push(...(nn?nn[i]:Z));UV.push(t[i][0],t[i][1])});
+    if(n+3>cap)grow();
+    let u0,v0,u1,v1,u2,v2;
+    if(uv){u0=uv[0][0];v0=uv[0][1];u1=uv[1][0];v1=uv[1][1];u2=uv[2][0];v2=uv[2][1]}
+    else{
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      const nx=Math.abs(uy*vz-uz*vy),ny=Math.abs(uz*vx-ux*vz),nz=Math.abs(ux*vy-uy*vx),sc=0.22;
+      if(nz>=nx&&nz>=ny){u0=a[0]*sc;v0=a[1]*sc;u1=b[0]*sc;v1=b[1]*sc;u2=c[0]*sc;v2=c[1]*sc}
+      else if(nx>=ny){u0=a[1]*sc;v0=a[2]*sc;u1=b[1]*sc;v1=b[2]*sc;u2=c[1]*sc;v2=c[2]*sc}
+      else{u0=a[0]*sc;v0=a[2]*sc;u1=b[0]*sc;v1=b[2]*sc;u2=c[0]*sc;v2=c[2]*sc}
+    }
+    const r=col[0],g=col[1],bl=col[2];
+    let p3=n*3,p4=n*4,p2=n*2;
+    P[p3]=a[0];P[p3+1]=a[1];P[p3+2]=a[2];P[p3+3]=b[0];P[p3+4]=b[1];P[p3+5]=b[2];P[p3+6]=c[0];P[p3+7]=c[1];P[p3+8]=c[2];
+    C[p4]=r;C[p4+1]=g;C[p4+2]=bl;C[p4+3]=k;C[p4+4]=r;C[p4+5]=g;C[p4+6]=bl;C[p4+7]=k;C[p4+8]=r;C[p4+9]=g;C[p4+10]=bl;C[p4+11]=k;
+    S[n]=sw;S[n+1]=sw;S[n+2]=sw;
+    if(nn){
+      const n0=nn[0],n1=nn[1],n2=nn[2];
+      NN[p3]=n0[0];NN[p3+1]=n0[1];NN[p3+2]=n0[2];NN[p3+3]=n1[0];NN[p3+4]=n1[1];NN[p3+5]=n1[2];NN[p3+6]=n2[0];NN[p3+7]=n2[1];NN[p3+8]=n2[2];
+    }else{
+      NN[p3]=NN[p3+1]=NN[p3+2]=NN[p3+3]=NN[p3+4]=NN[p3+5]=NN[p3+6]=NN[p3+7]=NN[p3+8]=0;
+    }
+    UV[p2]=u0;UV[p2+1]=v0;UV[p2+2]=u1;UV[p2+3]=v1;UV[p2+4]=u2;UV[p2+5]=v2;
+    n+=3;
   };
   const quad=(a,b,c,d,col,k=0,sw=0,nn,uv)=>{
     if(uv){tri(a,b,c,col,k,sw,nn?[nn[0],nn[1],nn[2]]:null,[uv[0],uv[1],uv[2]]);tri(a,c,d,col,k,sw,nn?[nn[0],nn[2],nn[3]]:null,[uv[0],uv[2],uv[3]])}
@@ -43,7 +64,7 @@ export function kit(){
       }
     },
     ball(x,y,z,rx,ry,rz,col,k=0,d=1,jit=0,sw=0){
-      const g=new IcosahedronGeometry(1,d),p=g.attributes.position,c=typeof col==='string'?hex(col):col;
+      const g=ICO[d]||ICO[1],p=g.attributes.position,c=typeof col==='string'?hex(col):col;
       const q=i=>{const a=p.getX(i),b=p.getY(i),e=p.getZ(i),j=1+jit*Math.sin(a*9.1+b*7.3+e*5.7+x*3);return[x+a*rx*j,y+b*ry*j,z+e*rz*j]};
       const un=i=>{const v=[p.getX(i)/rx,p.getY(i)/ry,p.getZ(i)/rz],l=Math.hypot(...v)||1;return v.map(t=>t/l)};
       for(let i=0;i<p.count;i+=3)tri(q(i),q(i+1),q(i+2),c,k,sw,[un(i),un(i+1),un(i+2)]);
@@ -110,11 +131,11 @@ export function kit(){
     },
     done(){
       const g=new BufferGeometry;
-      g.setAttribute('position',new Float32BufferAttribute(P,3));
-      g.setAttribute('aCol',new Float32BufferAttribute(C,4));
-      g.setAttribute('aSw',new Float32BufferAttribute(S,1));
-      g.setAttribute('aN',new Float32BufferAttribute(NN,3));
-      g.setAttribute('aUv',new Float32BufferAttribute(UV,2));
+      g.setAttribute('position',new Float32BufferAttribute(P.subarray(0,n*3),3));
+      g.setAttribute('aCol',new Float32BufferAttribute(C.subarray(0,n*4),4));
+      g.setAttribute('aSw',new Float32BufferAttribute(S.subarray(0,n),1));
+      g.setAttribute('aN',new Float32BufferAttribute(NN.subarray(0,n*3),3));
+      g.setAttribute('aUv',new Float32BufferAttribute(UV.subarray(0,n*2),2));
       return g;
     }
   };
@@ -341,10 +362,10 @@ export function median(k,p,w,sty){
   for(let i=0;i<p.length-1;i++){
     const l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);
     if(sty===1&&l>.6){
-      // Bó vỉa sơn sọc đỏ-trắng xen kẽ mỗi 0.9m đúng đường 30/4!
-      const nSeg=Math.max(1,Math.round(l/.9));
+      // Bó vỉa sơn sọc đỏ-trắng xen kẽ mỗi 1.8m (giữ rõ sắc đỏ-trắng đường 30/4 nhưng giảm nửa số đa giác)
+      const nSeg=Math.max(1,Math.round(l/1.8));
       for(let s=0;s<nSeg;s++){
-        const t0=s/nSeg,t1=(s+1)/nSeg,col=((Math.floor(run/.9)+s)&1)?WHT:RED;
+        const t0=s/nSeg,t1=(s+1)/nSeg,col=((Math.floor(run/1.8)+s)&1)?WHT:RED;
         k.quad(lerpP(i,t0,-w/2,0),lerpP(i,t1,-w/2,0),lerpP(i,t1,-w/2,.28),lerpP(i,t0,-w/2,.28),col);
         k.quad(lerpP(i,t0,w/2,0),lerpP(i,t1,w/2,0),lerpP(i,t1,w/2,.28),lerpP(i,t0,w/2,.28),col);
         k.quad(lerpP(i,t0,-w/2,.28),lerpP(i,t1,-w/2,.28),lerpP(i,t1,w/2,.28),lerpP(i,t0,w/2,.28),T);
@@ -354,9 +375,9 @@ export function median(k,p,w,sty){
       const h=Math.min(.58,w*.26);
       for(const s of w>2.2?[-1,1]:[0])strip(i,h,[.26,.76],s*(w/2-h-.20),A,B);
     }
-    if(sty<2)for(;nf<run+l;nf+=2.1){const t=(nf-run)/l,o=(Math.sin(nf*12.9)*.5)*w*.48,x=p[i][0]+(p[i+1][0]-p[i][0])*t+N[i][0]*o,y=p[i][1]+(p[i+1][1]-p[i][1])*t+N[i][1]*o,j=Math.floor(nf*7)%4;k.box(x,y,.82,.24,.24,.16,['#ecc23a','#db4f6e','#f4f1e8','#ea7f34'][j])}
-    if(sty===0)for(;nc<run+l;nc+=16){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,Math.min(.8,w*.36),1.6,'#38823c',8,.12)}
-    if(sty===1)for(;nc<run+l;nc+=14){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,.12,.9,'#5c4a3a',5,.08);k.ball(x,y,1.35,.68,.68,.38,'#2c6632',0,1);k.ball(x,y,1.88,.48,.48,.32,'#3c7e40',0,1)}
+    if(sty<2)for(;nf<run+l;nf+=5.5){const t=(nf-run)/l,o=(Math.sin(nf*12.9)*.5)*w*.48,x=p[i][0]+(p[i+1][0]-p[i][0])*t+N[i][0]*o,y=p[i][1]+(p[i+1][1]-p[i][1])*t+N[i][1]*o,j=Math.floor(nf*7)%4;k.box(x,y,.82,.26,.26,.16,['#ecc23a','#db4f6e','#f4f1e8','#ea7f34'][j])}
+    if(sty===0)for(;nc<run+l;nc+=18){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,Math.min(.8,w*.36),1.6,'#38823c',6,.12)}
+    if(sty===1)for(;nc<run+l;nc+=16){const t=(nc-run)/l,x=p[i][0]+(p[i+1][0]-p[i][0])*t,y=p[i][1]+(p[i+1][1]-p[i][1])*t;k.cone(x,y,.3,.12,.9,'#5c4a3a',5,.08);k.ball(x,y,1.35,.68,.68,.38,'#2c6632',0,0);k.ball(x,y,1.88,.48,.48,.32,'#3c7e40',0,0)}
     run+=l;
   }
   for(const i of[0,p.length-1])k.quad(at(i,-w/2,0),at(i,w/2,0),at(i,w/2,.26),at(i,-w/2,.26),sty===1?RED:C);

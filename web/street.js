@@ -28,23 +28,26 @@ void main(){
  float c=cos(iA.w),s=sin(iA.w);mat2 r=mat2(c,s,-s,c);p.xy=r*p.xy;n.xy=r*n.xy;
  vN=n;vUv=uv;vW=p+iA.xyz;gl_Position=projectionMatrix*vec4(vW,1.);
 }`;
-// Không đặt discard trong fragment shader để giữ nguyên Early-Z phần cứng trên GPU!
-const F=`uniform sampler2D uMap;varying vec3 vW,vN,vC;varying vec2 vUv;
-void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;vec3 o=tone(litPBR(c,normalize(vN),vW,ROUGH,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
+// Không đặt discard trong fragment shader để giữ nguyên Early-Z; dùng uniform uRough để dùng chung ĐÚNG 2 chương trình WebGL (không biên dịch lại 16 shader!)
+const F=`uniform sampler2D uMap;uniform float uRough;varying vec3 vW,vN,vC;varying vec2 vUv;
+void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;vec3 o=tone(litPBR(c,normalize(vN),vW,uRough,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 
 function weld(pos){const m=new Map,id=new Float32Array(pos.count),rep=[];for(let i=0;i<pos.count;i++){const k=`${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;let j=m.get(k);if(j===undefined){j=rep.length;m.set(k,j);rep.push(i)}id[i]=j}return{id,rep}}
 function normals(P,I,id,n){const N=new Float32Array(n*3);for(let t=0;t<I.length;t+=3){const a=id[I[t]]*3,b=id[I[t+1]]*3,c=id[I[t+2]]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const k of[a,b,c]){N[k]+=x;N[k+1]+=y;N[k+2]+=z}}
   for(let i=0;i<n*3;i+=3){const l=Math.hypot(N[i],N[i+1],N[i+2])||1;N[i]/=l;N[i+1]/=l;N[i+2]/=l}return N}
 
-export function createStreet(scene,head,uniforms,small,blank,redraw){
+export function createStreet(scene,vHead,fHead,uniforms,small,blank,redraw,compileObj){
   const loader=new GLTFLoader,sets=new Map,wait=[];let busy=false,q=2,people=0,bikes=0,rP=95,rB=95,nextAt=0,active=false;
   const cap=()=>q>1?[42,28]:q?[18,12]:[0,0];
 
   function make(geo,defs,uni,rough){
     const g=new InstancedBufferGeometry;g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);
     for(const k of['iA','iB','iC']){const a=new InstancedBufferAttribute(new Float32Array(64*4),4);a.setUsage(DynamicDrawUsage);g.setAttribute(k,a)}g.instanceCount=0;
-    const m=new Mesh(g,new ShaderMaterial({vertexShader:head+V,fragmentShader:head+F.replace('ROUGH',rough),uniforms:{...uniforms,...uni},defines:defs,side:FrontSide}));m.frustumCulled=false;m.visible=false;scene.add(m);
-    return{m,g,n:0,a:g.attributes.iA.array,b:g.attributes.iB.array,c:g.attributes.iC.array};
+    const m=new Mesh(g,new ShaderMaterial({vertexShader:vHead+V,fragmentShader:fHead+F,uniforms:{...uniforms,...uni,uRough:{value:Number(rough)}},defines:defs,side:FrontSide}));m.frustumCulled=false;m.visible=false;
+    const s={m,g,n:0,ok:!compileObj,a:g.attributes.iA.array,b:g.attributes.iB.array,c:g.attributes.iC.array};
+    if(compileObj)compileObj(m).then(()=>{s.ok=true;scene.add(m);redraw()},()=>{s.ok=true;scene.add(m)});
+    else scene.add(m);
+    return s;
   }
   const put=(s,x,y,z,h,sc,f0,f1,mix,ox,oz,ln,vis)=>{const i=s.n;if(i>=64)return;s.n++;s.a.set([x,y,z,h],i*4);s.b.set([sc,f0,f1,mix],i*4);s.c.set([ox,oz,ln,vis],i*4)};
   const image=m=>{const t=m.material.map;if(t){t.colorSpace=NoColorSpace;t.anisotropy=2;t.needsUpdate=true}return{uMap:{value:t||blank}}};
@@ -86,7 +89,7 @@ export function createStreet(scene,head,uniforms,small,blank,redraw){
     const now=performance.now();
     if(busy||!wait.length||paused||now<nextAt)return;
     busy=true;const k=wait.shift(),[kind,key]=k.split('/');
-    loader.load(`/models/pho/${k}.glb?v=${__V__}`,g=>{busy=false;nextAt=performance.now()+220;try{sets.set(k,kind==='nguoi'?person(g,key):solid(g,kind,key))}catch(e){console.warn('Mô hình phố:',k,e)}redraw()},undefined,()=>{busy=false})
+    loader.load(`/models/pho/${k}.glb?v=${__V__}`,g=>{busy=false;nextAt=performance.now()+380;try{sets.set(k,kind==='nguoi'?person(g,key):solid(g,kind,key))}catch(e){console.warn('Mô hình phố:',k,e)}redraw()},undefined,()=>{busy=false})
   }
   const get=(k,first)=>{if(!sets.has(k)){sets.set(k,null);first?wait.unshift(k):wait.push(k)}else if(first&&wait.includes(k)){wait.splice(wait.indexOf(k),1);wait.unshift(k)}return sets.get(k)};
   const cam=uniforms.uCam.value,dist=(x,y,z)=>Math.hypot(x-cam.x,y-cam.y,z-cam.z);
@@ -95,9 +98,9 @@ export function createStreet(scene,head,uniforms,small,blank,redraw){
   const pet=(k,x,y,z,h,sc,ph,vis)=>{const s=get('thu/'+k);if(s)put(s,x,y,z+Math.abs(Math.sin(ph))*.05*sc,h,sc,0,0,0,0,0,0,vis);return!!s};
 
   return{
-    // Chỉ bật mô hình .glb cận cảnh khi zoom >= 17.2 hoặc đang ở chế độ Dạo phố (me); tránh nướng khi đang kéo map (paused)
+    // Chỉ bật mô hình .glb cận cảnh khi zoom >= 17.8 hoặc đang ở chế độ Dạo phố (me); tránh nướng khi đang kéo map (paused)
     begin(level,zoom=18,isMe=false,paused=false){
-      q=level;active=isMe||(q>0&&zoom>=17.2);
+      q=level;active=isMe||(q>0&&zoom>=17.8);
       const[a,b]=cap(),lim=small?65:95;
       rP=people>a?rP*.95:Math.min(lim,rP*1.01+.1);rB=bikes>b?rB*.95:Math.min(lim,rB*1.01+.1);
       people=bikes=0;for(const s of sets.values())if(s)s.n=0;
@@ -112,7 +115,7 @@ export function createStreet(scene,head,uniforms,small,blank,redraw){
       if(!b||!o.empty&&!get(k,me)||two&&!get(k2))return false;bikes++;const v=me?1:o.vis;put(b,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,o.ln,v);if(!o.empty)rider(k,b,o.x,o.y,o.z,o.h,sc,o.ln,v,0);if(two)rider(k2,b,o.x,o.y,o.z,o.h,sc,o.ln,v,.36);return true},
     car(o,sc){const l=OTO[o.t];if(!l?.length||!active||dist(o.x,o.y,o.z)/sc>rB*1.3)return false;const s=get('oto/'+l[(o.mk??=Math.random())*l.length|0][0]);if(!s)return false;bikes++;put(s,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,0,o.vis);return true},
     park(list,sc){if(!active||q<2)return;for(let i=0;i<list.length;i++){const p=list[i];if(!p.b||(p.x|0)%4||dist(p.x,p.y,0)/sc>rP)continue;pet(PETS[Math.abs(p.y|0)%PETS.length],p.x+Math.cos(p.a)*.9,p.y+Math.sin(p.a)*.9,0,p.a+1,sc,0,1)}},
-    end(){for(const s of sets.values()){if(!s)continue;s.m.visible=s.n>0;s.g.instanceCount=s.n;if(s.n)for(const k of['iA','iB','iC']){const a=s.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,s.n*4);a.needsUpdate=true}}},
+    end(){for(const s of sets.values()){if(!s)continue;s.m.visible=s.ok&&s.n>0;s.g.instanceCount=s.n;if(s.n&&s.ok)for(const k of['iA','iB','iC']){const a=s.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,s.n*4);a.needsUpdate=true}}},
     info:()=>({nguoi:people,xe:bikes,taiXong:[...sets.values()].filter(Boolean).length,rP:Math.round(rP)})
   };
 }

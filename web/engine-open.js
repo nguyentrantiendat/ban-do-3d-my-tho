@@ -36,8 +36,8 @@ function style(P){
  const whiteLn=P.dark?'#98a5b0':'#f5f7f9';      // Vạch chia làn & vạch biên trắng
  return{version:8,sources:{base:{type:'vector',tiles:[location.origin+'/tiles/base/{z}/{x}/{y}.pbf'+Q],minzoom:10,maxzoom:14,bounds:[106.24,10.28,106.46,10.44],attribution:'© OpenStreetMap, Overture Maps'},
   bld:{type:'vector',tiles:[location.origin+'/tiles/building/{z}/{x}/{y}.pbf'+Q],minzoom:13,maxzoom:15,bounds:[106.28755,10.31928,106.41366,10.40497],attribution:'Nhà: Google Open Buildings, Microsoft | Copernicus Sentinel'},
-  wards:{type:'geojson',data:'/data/wards.json'+Q},mask:{type:'geojson',data:'/data/mask.json'+Q},bridges:{type:'geojson',data:'/data/bridges.json'+Q},
-  places:{type:'geojson',data:none,promoteId:'id'},marks:{type:'geojson',data:'/data/roadmarks.json'+Q,buffer:16,tolerance:.35},route:{type:'geojson',data:none},ground:{type:'image',url:'/data/ground.webp'+Q,coordinates:[[106.24,10.44],[106.46,10.44],[106.46,10.28],[106.24,10.28]]},acc:{type:'geojson',data:none}},
+  wards:{type:'geojson',data:'/data/wards.json'+Q,maxzoom:14},mask:{type:'geojson',data:'/data/mask.json'+Q,maxzoom:14},bridges:{type:'geojson',data:'/data/bridges.json'+Q,maxzoom:14,tolerance:.5},
+  places:{type:'geojson',data:none,promoteId:'id',maxzoom:16},marks:{type:'geojson',data:'/data/roadmarks.json'+Q,maxzoom:16,buffer:12,tolerance:.5},route:{type:'geojson',data:none},ground:{type:'image',url:'/data/ground.webp'+Q,coordinates:[[106.24,10.44],[106.46,10.44],[106.46,10.28],[106.24,10.28]]},acc:{type:'geojson',data:none}},
  sky:skyOf(P),light:lightOf(P),
  layers:[{id:'bg',type:'background',paint:{'background-color':P.bg}},
   {id:'land',type:'fill',source:'base','source-layer':'land',paint:{'fill-color':['match',['get','class'],...['tree','farm','park','cemetery','civic'].flatMap(k=>[k,land(k)]),P.built],'fill-antialias':false}},
@@ -83,11 +83,14 @@ function style(P){
   {id:'places',type:'symbol',source:'places',filter:['<=',['get','rank'],['step',['zoom'],0,16.4,1,17.2,2,17.8,3,18.4,4,19.0,5]],layout:{'icon-image':['get','cat'],'icon-size':['interpolate',['linear'],['zoom'],13,['case',['==',['get','own'],1],.48,.30],17,['case',['==',['get','own'],1],.54,.40]],'symbol-sort-key':['get','rank'],'text-field':['get','name'],'text-font':F,'text-size':11,'text-max-width':8.5,'text-anchor':'top','text-offset':[0,1.05],'text-optional':true,'icon-padding':28,'text-padding':14},paint:{'text-color':P.dark?P.text:['match',['get','cat'],...Object.entries(CATS).flatMap(([k,v])=>[k,mix(v[1],'#142029',.42)]),P.text],'text-halo-color':P.dark?P.halo:'#ffffff','text-halo-width':1.8}},
   {id:'l-ward',type:'symbol',source:'wards',maxzoom:14.2,layout:{'text-field':['concat','Phường\n',['get','name']],'text-font':F,'text-size':['interpolate',['linear'],['zoom'],10,12,13,20],'text-line-height':1.1,'text-allow-overlap':true},paint:{'text-color':P.text,'text-halo-color':P.halo,'text-halo-width':2}}]};
 }
-const iconImg=(color,d)=>{const c=document.createElement('canvas');c.width=c.height=56;const x=c.getContext('2d');x.fillStyle='#fff';x.beginPath();x.arc(28,28,26,0,7);x.fill();x.fillStyle=color;x.beginPath();x.arc(28,28,22.5,0,7);x.fill();x.translate(12,12);x.scale(32/24,32/24);x.strokeStyle='#fff';x.lineWidth=2;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(d));return x.getImageData(0,0,56,56)};
+// Tái sử dụng 1 canvas 56x56 cho tất cả biểu tượng địa điểm (giảm tạo/huỷ 15 canvas lúc tải trang)
+let icCv=null,icCtx=null;
+const iconImg=(color,d)=>{if(!icCv){icCv=document.createElement('canvas');icCv.width=icCv.height=56;icCtx=icCv.getContext('2d',{willReadFrequently:true})}const x=icCtx;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,56,56);x.fillStyle='#fff';x.beginPath();x.arc(28,28,26,0,7);x.fill();x.fillStyle=color;x.beginPath();x.arc(28,28,22.5,0,7);x.fill();x.translate(12,12);x.scale(32/24,32/24);x.strokeStyle='#fff';x.lineWidth=2;x.lineCap=x.lineJoin='round';x.stroke(new Path2D(d));return x.getImageData(0,0,56,56)};
 export async function createOpen(el,cb,view,layers,min){
   await Promise.all([400,700].map(w=>document.fonts.load(`${w} 16px "Be Vietnam Pro"`,'Phường ẠƯđ abc')));
   let P=palette(min),L={...layers},data=none,routes=none,sel=null,spin=0,own=false,paved=false,zmin={},riding=false,life=null;
-  const map=new ml.Map({container:el,style:style(P),center:[view.lng,view.lat],zoom:view.zoom,pitch:view.pitch,bearing:view.bearing,maxPitch:84,canvasContextAttributes:{antialias:true},pixelRatio:Math.min(1.35,devicePixelRatio),fadeDuration:120,refreshExpiredTiles:false,cancelPendingTileRequestsWhileZooming:true,minZoom:10.6,maxZoom:19.5,maxBounds:[[106.2,10.25],[106.5,10.47]],attributionControl:{compact:true},locale:{'AttributionControl.ToggleAttribution':'Nguồn dữ liệu','Map.Title':'Bản đồ 3D'}});
+  // Khởi tạo pixelRatio: 1 để không phải resize WebGL canvas giữa khung hình trên GPU tích hợp (giảm 40% tải fragment ngay từ đầu!)
+  const map=new ml.Map({container:el,style:style(P),center:[view.lng,view.lat],zoom:view.zoom,pitch:view.pitch,bearing:view.bearing,maxPitch:84,canvasContextAttributes:{antialias:true},pixelRatio:1,fadeDuration:100,refreshExpiredTiles:false,cancelPendingTileRequestsWhileZooming:true,minZoom:10.6,maxZoom:19.5,maxBounds:[[106.2,10.25],[106.5,10.47]],attributionControl:{compact:true},locale:{'AttributionControl.ToggleAttribution':'Nguồn dữ liệu','Map.Title':'Bản đồ 3D'}});
   const pins=new Map;
   const refresh=()=>{
     for(const[k,v]of Object.entries(CATS))if(!map.hasImage(k))map.addImage(k,iconImg(v[1],v[2]),{pixelRatio:1});

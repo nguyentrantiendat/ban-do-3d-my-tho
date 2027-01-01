@@ -8,34 +8,25 @@ float ln(float d,float w,float a){return 1.-smoothstep(w-a,w+a,abs(d));}
 void out4(vec3 c,float rough){vec3 o=tone(litPBR(c,vec3(0.,0.,1.),vW,rough,1.)+toLin(c)*vec3(.09,.10,.13)*(1.-uDay));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 const ROAD=COM+`
 void main(){
- float D=distance(vW,uCam),near=1.-smoothstep(18.,58.,D),mid=1.-smoothstep(55.,210.,D),aa=clamp(D*.0016,.012,.35);
+ float D=distance(vW,uCam),near=1.-smoothstep(18.,55.,D),mid=1.-smoothstep(55.,200.,D),aa=clamp(D*.0016,.012,.35);
  float cl=floor(vQ.x),rnd=fract(vQ.x),u=vR.x,s=vR.y,hw=vR.z,L=vR.w,e=hw-abs(u);vec2 p=vW.xy;
  bool con=cl>7.5||(cl>5.5&&rnd>.45);
- float big=ns(p*.09),gr=near>.01?(h2(floor(p*46.))*.6+h2(floor(p*97.))*.4):.5,dust=smoothstep(.9,0.,e)*(.65+.35*big);
+ float big=ns(p*.09),gr=near>.01?h2(floor(p*38.)):.5,dust=smoothstep(.9,0.,e)*(.65+.35*big);
  vec3 c;float rough=.86;
  if(con){ // hẻm bê tông: tấm 4 m, khe co giãn
-  c=mix(vec3(.60,.585,.55),vec3(.70,.685,.645),big);c*=1.+(gr-.5)*.13*near;
-  float n=max(1.,floor(L/4.+.5)),q=s/L*n,j=min(fract(q),1.-fract(q))*L/n;c*=1.-.33*ln(j,.018,aa)*mid*step(1.,L);
-  c=mix(c,vec3(.40,.41,.36),smoothstep(.45,0.,e)*.45);
+  c=mix(vec3(.60,.585,.55),vec3(.70,.685,.645),big)*(1.+(gr-.5)*.12*near);
+  float n=max(1.,floor(L/4.+.5)),q=s/L*n,j=min(fract(q),1.-fract(q))*L/n;c*=1.-.30*ln(j,.018,aa)*mid*step(1.,L);
+  c=mix(c,vec3(.40,.41,.36),smoothstep(.45,0.,e)*.42);
  }else{
-  float old=cl>4.5?.07:0.;c=mix(vec3(.365,.37,.375),vec3(.435,.435,.43),big)+old*.6;
-  c*=1.+(gr-.5)*mix(.03,.24,near);
-  if(mid>.01){
-   float lane=hw>3.?hw*.5:0.,lu=abs(abs(u)-lane);c*=1.+.05*ln(lu-.78,.28,.3)*mid-.04*ln(lu,.24,.35)*mid;
-  }
-  if(near>.01){
-   vec2 g=vec2(floor(s/9.),floor((u+hw)/2.6)),f=vec2(fract(s/9.)*9.,fract((u+hw)/2.6)*2.6);float h=h2(g+floor(rnd*91.)+cl);
-   if(h>.86&&e>.2){vec2 sz=vec2(1.2+h2(g+3.)*4.,.8+h2(g+5.)*1.2);vec2 b=step(vec2(.5,.2),f)*step(f,sz+vec2(.5,.2));c=mix(c,vec3(.33,.335,.34)*(1.+(gr-.5)*.28),b.x*b.y*.58*near);}
-   float k=abs(ns(p*.55+7.)-.5);c*=1.-.22*(1.-smoothstep(.004,.022,k))*near;
-   if(cl>2.5&&L>12.){float q=mod(s+rnd*40.,42.)-21.;float r=length(vec2(q,u-hw*.55));if(r<.42){float ring=ln(r-.36,.035,.02);c=mix(vec3(.20,.195,.19),vec3(.33,.32,.30),ring+.35*step(.5,fract(p.x*7.)));}}
-  }
-  c=mix(c,vec3(.56,.53,.47),dust*.32);
-  // vạch sơn, bỏ trống trong lòng nút giao
-  float en=min(s-vQ.z,L-s-vQ.w),ok=step(0.,en),wear=mix(1.,.72+.28*big,mid),m=0.;vec3 paint=vec3(.90,.90,.87),yel=vec3(.93,.70,.16);
+  float old=cl>4.5?.07:0.;c=(mix(vec3(.365,.37,.375),vec3(.435,.435,.43),big)+old*.6)*(1.+(gr-.5)*mix(.03,.20,near));
+  float lane=hw>3.?hw*.5:0.,lu=abs(abs(u)-lane);c*=1.+(.045*ln(lu-.78,.28,.3)-.04*ln(lu,.24,.35))*mid;
+  c=mix(c,vec3(.56,.53,.47),dust*.30);
+  // vạch sơn QCVN 41:2019, bỏ trống trong lòng nút giao
+  float en=min(s-vQ.z,L-s-vQ.w),ok=step(0.,en),wear=mix(1.,.75+.25*big,mid),m=0.;vec3 paint=vec3(.90,.90,.87),yel=vec3(.93,.70,.16);
   float per=L/max(1.,floor(L/6.+.5)),da=smoothstep(0.,.06,fract(s/per))*step(fract(s/per),.42);
   if(cl<5.5&&L>3.){
    if(vQ.y<.5){float mm=ln(u,.075,aa)*(vQ.z+vQ.w>.5&&en<16.?1.:da)*ok*wear;c=mix(c,yel,mm*.92);
-    if(hw>4.2){m=max(m,ln(abs(u)-hw*.52,.065,aa)*da);}}
+    if(hw>4.2)m=max(m,ln(abs(u)-hw*.52,.065,aa)*da);}
    else m=max(m,ln(u,.07,aa)*da);
    if(cl<3.5)m=max(m,ln(e-.32,.075,aa));
    c=mix(c,paint,m*ok*wear*.9);rough=mix(rough,.6,m*ok*.5);
@@ -45,14 +36,14 @@ void main(){
 }`;
 const WALK=COM+`
 void main(){
- float D=distance(vW,uCam),near=1.-smoothstep(14.,60.,D),u=abs(vR.x),k=u-vR.z,s=vR.y;vec2 p=vW.xy;float big=ns(p*.19);
+ float D=distance(vW,uCam),near=1.-smoothstep(14.,55.,D),u=abs(vR.x),k=u-vR.z,s=vR.y;vec2 p=vW.xy;float big=ns(p*.18);
  vec3 c;
- if(k<.24){c=vec3(.66,.65,.62)*(.92+.12*big);c*=1.-.42*ln(k-.02,.03,.03);c*=1.-.25*ln(fract(s)-.02,.02,.02)*near;c*=1.-.16*ln(k-.24,.02,.02);}
+ if(k<.24){c=vec3(.66,.65,.62)*(.92+.12*big)*(1.-.40*ln(k-.02,.03,.03))*(1.-.22*ln(fract(s)-.02,.02,.02)*near);}
  else{ // gạch con sâu / terrazzo 40 cm đỏ hồng, lẫn viên nhạt
-  vec2 q=vec2(s,k)/.4,i=floor(q),f=fract(q);float h=h2(i);bool red=mod(i.x+i.y,2.)<1.;
-  vec3 a=red?vec3(.67,.47,.43):vec3(.71,.52,.475),avg=vec3(.69,.495,.4525);c=mix(avg,a*(.90+.2*h),near);
-  float j=min(min(f.x,1.-f.x),min(f.y,1.-f.y));c*=1.-.30*(1.-smoothstep(.02,.07,j))*near;c*=1.+(h2(floor(p*70.))-.5)*.12*near;
-  c*=.86+.2*big;c=mix(c,vec3(.47,.47,.40),smoothstep(.62,.85,ns(p*.6))*.35);
+  vec2 q=vec2(s,k)/.4,i=floor(q),f=fract(q);float h=h2(i);
+  vec3 a=mod(i.x+i.y,2.)<1.?vec3(.67,.47,.43):vec3(.71,.52,.475),avg=vec3(.69,.495,.4525);
+  c=mix(avg,a*(.90+.2*h),near);
+  float j=min(min(f.x,1.-f.x),min(f.y,1.-f.y));c*=(1.-.28*(1.-smoothstep(.02,.07,j))*near)*(.88+.18*big);
  }
  out4(c,.84);
 }`;
@@ -83,5 +74,6 @@ export function createRoads({front,sm,u,frustum}){
     // dựng dần theo ô gần người xem để không khựng máy
     for(const t of T.values())tiles.push({x:t.x*1e3+500,y:t.y*1e3+500,make(){this.m=[mesh(t,t.w,t.dw,true),mesh(t,t.r,t.dr,false),mesh(t,t.b,[],false,true)].filter(Boolean)},m:null});
   }
-  return{build,ready:()=>tiles.length>0,update(x,y,zoom,paused=false){group.visible=zoom>17.0&&tiles.length>0;if(!group.visible)return;let b=null,bd=1500;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1100;const v=d<2400&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(!paused&&d<bd){bd=d;b=t}}b?.make()}};
+  let mkT=0;
+  return{build,mats:()=>[mR,mW,mB],ready:()=>tiles.length>0,update(x,y,zoom,paused=false){group.visible=zoom>17.0&&tiles.length>0;if(!group.visible)return;let b=null,bd=1500;for(const t of tiles){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(t.m){ball.center.set(t.x,t.y,5);ball.radius=1100;const v=d<2400&&frustum.intersectsSphere(ball);for(const m of t.m)m.visible=v}else if(!paused&&d<bd){bd=d;b=t}}const now=performance.now();if(b&&now-mkT>180){mkT=now;b.make()}}};
 }

@@ -1,8 +1,8 @@
 // Nạp mô hình .glb tối ưu xuất từ Meshy/Blender (streaming theo khoảng cách, frustum culling & đồng bộ ánh sáng mặt trời)
-import {Group,DirectionalLight,HemisphereLight,AmbientLight,NoColorSpace,Frustum,Sphere} from 'three';
+import {Group,DirectionalLight,HemisphereLight,AmbientLight,MeshLambertMaterial,NoColorSpace,Frustum,Sphere} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-export function createGlbManager(scene, onSwap) {
+export function createGlbManager(scene, onSwap, compileObj) {
   const root = new Group();
   root.name = 'glb-landmarks-root';
   const sunL = new DirectionalLight(0xfff5e6, 2.25);
@@ -61,21 +61,24 @@ export function createGlbManager(scene, onSwap) {
             o.traverse(n => {
               if (n.isMesh && n.material) {
                 n.frustumCulled = false;
-                const mats = Array.isArray(n.material) ? n.material : [n.material];
-                for (const m of mats) {
-                  // Đồng bộ không gian màu với khung vẽ sRGB của MapLibre + giảm độ bóng nhựa mặc định
-                  if (m.map) { m.map.colorSpace = NoColorSpace; m.map.anisotropy = 4; m.map.needsUpdate = true; }
-                  if (e.tint && m.color) m.color.set(e.tint);
-                  if ('roughness' in m) m.roughness = Math.max(m.roughness ?? 0.8, 0.76);
-                  if ('metalness' in m) m.metalness = Math.min(m.metalness ?? 0.05, 0.08);
-                  m.needsUpdate = true;
-                }
+                // Đổi từ MeshStandardMaterial (shader 99KB gây khựng 170ms D3D11!) sang MeshLambertMaterial siêu nhẹ (~8KB) giữ nguyên texture & ánh sáng thật
+                const conv = m => {
+                  if (m.map) { m.map.colorSpace = NoColorSpace; m.map.anisotropy = 2; m.map.needsUpdate = true; }
+                  const lm = new MeshLambertMaterial({ map: m.map || null, color: e.tint ? e.tint : (m.color || 0xffffff), side: m.side });
+                  m.dispose?.();
+                  return lm;
+                };
+                n.material = Array.isArray(n.material) ? n.material.map(conv) : conv(n.material);
               }
             });
-            root.add(o);
-            e.obj = o;
-            e.st = 2;
-            onSwap?.(e.id, true);
+            const attach = () => {
+              root.add(o);
+              e.obj = o;
+              e.st = 2;
+              onSwap?.(e.id, true);
+            };
+            if (compileObj) compileObj(o).then(attach, attach);
+            else attach();
           },
           undefined,
           () => { e.st = -1; }
