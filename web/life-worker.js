@@ -53,7 +53,7 @@ async function graph(){
   const deck=new Map;for(const f of br.features)if(f.properties.k==='deck'){const c=f.geometry.coordinates[0],x=(X(c[0][0])+X(c[2][0]))/2,y=(Y(c[0][1])+Y(c[2][1]))/2;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(Math.floor(x/20)+i)*1e5+Math.floor(y/20)+j;(deck.get(k)??deck.set(k,[]).get(k)).push([x,y,f.properties.t])}}
   const up=(x,y)=>{let a=0,w=0;for(const e of deck.get(Math.floor(x/20)*1e5+Math.floor(y/20))||[]){const q=Math.hypot(e[0]-x,e[1]-y);if(q<13){const g=1/(q*q+.5);a+=e[2]*g;w+=g}}return w?Math.max(0,a/w):0};
   const n=d.nodes.length/2,N=new Float32Array(n*2);for(let i=0;i<n;i++){N[i*2]=X(106+d.nodes[i*2]/1e6);N[i*2+1]=Y(10+d.nodes[i*2+1]/1e6)}
-  const E=new Int32Array(d.edges.length*7),pts=[],W=[12,10,9,7.5,6.5,4.8,4.6,4.4,3.8,5,3.6,2.4,2.4,2,2.6,4],lamps=[];
+  const E=new Int32Array(d.edges.length*7),pts=[],W=[9.6,9.6,9.6,8.2,6.4,4,4,4,3.2,2.4,2.4,2.4,2.4,2.4,2.4,3.2],lamps=[];
   d.edges.forEach((e,i)=>{const st=pts.length/4,p=[[N[e[0]*2],N[e[0]*2+1]]];for(let j=6;j<e.length;j+=2)p.push([X(106+e[j]/1e6),Y(10+e[j+1]/1e6)]);p.push([N[e[1]*2],N[e[1]*2+1]]);
     let s=0;const add=(x,y)=>pts.push(x,y,e[3]<5?up(x,y):0,s);add(...p[0]);let nx=16+(i%7)*4;
     for(let k=1;k<p.length;k++){const a=p[k-1],b=p[k],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<.05)continue;const m=e[3]<5?Math.ceil(l/14):1;

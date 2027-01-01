@@ -133,9 +133,8 @@ void main(){
   float winGrad=mix(.78,1.12,v_);
   em=(glassMask*roomOn*.72+shopMask*shopOn*.82)*winGrad*(1.-uDay);
   ec=mix(vec3(1.,.78,.44),vec3(.88,.94,1.),step(.80,h1(sd+roomId.y*9.+roomId.x*3.)));
-  // Micro-bump từ độ tương phản vật liệu (phào chỉ, cửa chớp, khe vữa)
-  float lum=dot(tx,vec3(.3,.59,.11));
-  n=bump(n,vW,lum,.16,dist);
+  // Micro-bump chỉ tính khi gần camera (<160m) để giảm tải GPU
+  if(dist<160.){float lum=dot(tx,vec3(.3,.59,.11));n=bump(n,vW,lum,.16,dist);}
  } else if(k<2.5){
   // Nhà xưởng / kho: vách tôn sóng xám từ cột 4 hàng dưới của shophouse_atlas
   vec2 auv=tileUV(vec2(vU.x/5.2,vU.y/4.8),vec2(.75,0.),vec2(.25,.5));
@@ -153,7 +152,7 @@ void main(){
   // Làm dịu đường mạch quá đậm trên ảnh bê tông gốc
   tx=mix(vec3(avg),tx,.62)*wth;
   c=tx*mix(vec3(1.),vC,.38);rough=.88;
-  n=bump(n,vW,avg,.12,dist);
+  if(dist<140.)n=bump(n,vW,avg,.12,dist);
  } else if(k<4.5){
   // Mái dốc: tự động khớp ngói đất nung / tôn xanh / tôn đỏ theo màu vệ tinh Sentinel-2
   bool isBlue=vC.b>vC.r*1.05;
@@ -170,8 +169,7 @@ void main(){
   }
   c=tx*(.91+.16*ns(vW.xy*.085+sd));
   rough=isClay?.62:.38;
-  float lum=dot(tx,vec3(.3,.59,.11));
-  n=bump(n,vW,lum,.22,dist);
+  if(dist<160.){float lum=dot(tx,vec3(.3,.59,.11));n=bump(n,vW,lum,.22,dist);}
  } else {
   // Bồn nước inox trên sân thượng
   c*=mix(.85,1.12,abs(n.x));rough=.22;
@@ -402,7 +400,7 @@ export async function createLife(map,before,waterAfter,opt){
   const RAY=`varying vec2 vN;uniform mat4 uInv;vec3 ray(){vec4 a=uInv*vec4(vN,.9,1.);vec3 p=a.xyz/a.w;return normalize(p-uCam);}`;
   const full=(f,o)=>{const m=new Mesh(tri,sm(FS,RAY+f,sky,{depthTest:false,...blend,...o}));m.frustumCulled=false;return m};
   const skyM=full(`uniform vec3 uTop;uniform float uSunOn;
-  float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*ns(p);p=p*2.04+7.1;a*=.5;}return s;}
+  float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<3;i++){s+=a*ns(p);p=p*2.04+7.1;a*=.5;}return s;}
   void main(){
    vec3 d=ray();if(d.z<-.012)discard;
    float z=max(d.z,0.);
@@ -536,12 +534,12 @@ export async function createLife(map,before,waterAfter,opt){
   };
   function feed(x,y,zoom){
     if(!idx||zoom<13.4)return;
-    const lim=q<1?2200:q===1?4600:9000;
+    const lim=q<1?1500:q===1?2600:3800;
     let best=null,wait=0;
     for(const c of cells){
       const d=Math.hypot(c.x*1000+500-x,c.y*1000+500-y);
-      if(c.st===2&&d>lim+1800){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
-      else if(c.st<2&&d<lim){wait+=d<2400;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
+      if(c.st===2&&d>lim+1200){bGroup.remove(c.m);c.m.geometry.dispose();c.m=null;c.st=0}
+      else if(c.st<2&&d<lim){wait+=d<1800;if(!c.st&&(!best||d<best[0]))best=[d,c.i]}
     }
     if(best&&busy<2)makeCell(best[1]);
     if(!wait!==bldOk){bldOk=!wait;opt.onBuildings?.(bldOk&&on)}
@@ -562,7 +560,7 @@ export async function createLife(map,before,waterAfter,opt){
   const around=(x,y,r)=>{if(Math.hypot(x-nearAt[0],y-nearAt[1])<25&&Math.abs(r-nearAt[2])<r*.15)return;nearAt=[x,y,r];const d=(a,b)=>Math.hypot(a-x,b-y);nearK=schools.filter(k=>k.e.length&&d(k.x,k.y)<r+60);nearP=seats.filter(p=>d(p.x,p.y)<r);nearS=[];if(signs)for(const[k,s]of signs){const c=data.get(k)?.cat;if((c==='food'||c==='cafe'||c==='shop')&&d(s[0],s[1])<r)if(!(s.ok??=onRoad(s[0]+Math.cos(s[2])*1.7,s[1]+Math.sin(s[2])*1.7)?1:2,s.ok===1))nearS.push([s[0]+Math.cos(s[2])*1.25,s[1]+Math.sin(s[2])*1.25,s[2],c])}
     O.bench.n=0;for(const p of nearP)if(p.b)put(O.bench,p.x,p.y,0,p.a,1,0,0,1,[1,1,1],[1,1,1]);flush(O.bench);O.stool.n=0;nearS.forEach((s,i)=>{if(s[3]!=='shop')put(O.stool,s[0]+Math.cos(s[2])*.9,s[1]+Math.sin(s[2])*.9,0,s[2],1,0,0,1,STL[i%4],STL[i%4])});flush(O.stool)};const STL=[[.88,.32,.26],[.2,.52,.80],[.95,.72,.22],[.28,.62,.38]];
   const dress=(o,kid)=>{o.t=kid?'kid':Math.random()<.27?'hat':'man';o.c=kid?[.95,.96,.98]:one(SH);o.c2=kid?[.16,.27,.52]:one(PT);o.sp=.9+Math.random()*.6;o.ph=Math.random()*6;o.v=o.ln=o.pose=0;o.act=0;o.nx=2+Math.random()*24;o.vis=0;o.on=true;o.free=false};
-  const one1=e=>(E[e*7+3]&24)!==24,outer=e=>E[e*7+3]&8?1:-1,Kof=(o,e)=>{const c=E[e*7+2],w=W[c];return nc[e]||c>9?w*.12+(o.lane*7%1)*w*.3:w/2+.7+(o.lane*7%1)*1.7},zeb=new Map;
+  const one1=e=>(E[e*7+3]&24)!==24,outer=e=>E[e*7+3]&8?1:-1,Kof=(o,e)=>{const c=E[e*7+2],w=W[c],r=o.lane*7%1;return nc[e]||c>9?w*.12+r*w*.3:c<=3?w/2+.55+r*1.25:c===4?w/2+.45+r*.85:w/2+.32+r*.42},zeb=new Map;
   function routes(z){zeb.clear();const n=z.length/10,add=(e,r)=>(zeb.get(e)??zeb.set(e,[]).get(e)).push(r),pt=(i,k)=>[z[i*10]+z[i*10+2]*k*(z[i*10+4]/2+1.3),z[i*10+1]+z[i*10+3]*k*(z[i*10+4]/2+1.3)];
     for(let i=0;i<n;i++){const j=i*10,e=z[j+5],s=z[j+6],ph=z[j+7];if(z[j+8]){for(const k of[1,-1])add(e,{s,sd:k,ph,p:[pt(i,k),pt(i,-k)],e,to:-k,ts:s});continue}
       const k=outer(e);let b=-1,m=36;for(let q=0;q<n;q++){const t=q*10;if(q===i||z[t+8]||z[t+5]===e)continue;const kq=outer(z[t+5]),dot=(z[j+2]*z[t+2]+z[j+3]*z[t+3])*k*kq,vx=z[t]-z[j],vy=z[t+1]-z[j+1],a=-(vx*z[j+2]+vy*z[j+3])*k,l=Math.abs(vx*z[j+3]-vy*z[j+2]);if(dot<-.8&&a>4&&a<m&&l<11){m=a;b=q}}
@@ -604,7 +602,7 @@ export async function createLife(map,before,waterAfter,opt){
   const LEN={moto:2,moto2:2,car:4.5,suv:5,truck:7.6,bus:9.6};
   let me=null,front2=new Map;
   function sim(dt,x,y,zoom){
-    const near=me?300:Math.min(1500,Math.max(170,1250*2**(15.2-zoom))),sc=me?1:Math.min(3,Math.max(1,2**((17.6-zoom)*.72))),den=(q>1?1:q?.65:.35)*crowd(minute)*(peak(minute)&&!nearK.length?.62:1),nM=Math.round((small?110:220)*den*(me?.4:1)),nP=Math.round((small?75:175)*den*(me?.5:zoom>15.2?1:.2));around(x,y,Math.min(near,620));
+    const near=me?280:Math.min(1100,Math.max(160,950*2**(15.2-zoom))),sc=me?1:Math.min(2.6,Math.max(1,2**((17.6-zoom)*.72))),den=(q>1?1:q?.65:.35)*crowd(minute)*(peak(minute)&&!nearK.length?.62:1),nM=Math.round((small?65:130)*den*(me?.4:1)),nP=Math.round((small?50:105)*den*(me?.5:zoom>15.2?1:.2));around(x,y,Math.min(near,520));
     {const sp=Math.hypot(x-was[0],y-was[1])/Math.max(dt,.008)+Math.abs(zoom-was[2])*near/Math.max(dt,.008);was=[x,y,zoom];fill=sp>near*.9?.25:fill-dt}const deep=me?210:Math.max(650,near*.75);let f=0,w=0;const base=zoom<14.2?0:1;
     const xw=A.filter(o=>o.on&&o.onr);front2.clear();for(const o of A)if(o.on&&!o.foot){const k=Math.floor(o.x/16)*1e4+Math.floor(o.y/16);(front2.get(k)??front2.set(k,[]).get(k)).push(o)}
     for(const k in O)if(!STAY.includes(k))O[k].n=0;shadeT.n=0;
@@ -646,9 +644,9 @@ export async function createLife(map,before,waterAfter,opt){
   const tc=[[0.86,0.95,0.80],[0.96,1.03,0.86],[0.80,0.90,0.75],[1.06,1.04,0.76],[0.90,0.98,0.84],[0.84,0.94,0.78],[0.98,1.00,0.82],[0.92,0.96,0.80]];
   function plant(x,y,zoom){
     if(!trees)return;
-    const near=zoom>15.2?(q>1?620:q?360:170):0;
-    const far=zoom<13.5?0:Math.min(q>1?5600:q?2900:1500,Math.max(780,1200*2**(16.4-zoom)));
-    if(Math.hypot(x-treeAt[0],y-treeAt[1])<Math.min(55,far*.05)&&Math.abs(zoom-treeAt[2])<.32)return;
+    const near=zoom>15.4?(q>1?320:q?200:110):0;
+    const far=zoom<13.8?0:Math.min(q>1?2200:q?1400:850,Math.max(600,950*2**(16.2-zoom)));
+    if(Math.hypot(x-treeAt[0],y-treeAt[1])<Math.min(55,far*.06)&&Math.abs(zoom-treeAt[2])<.35)return;
     treeAt=[x,y,zoom];
     for(const o of[...TN,...TF])o.n=0;
     const list=trees.cells.filter(c=>{c.d=Math.hypot(c.x-x,c.y-y);return c.d<far+180}).sort((a,b)=>a.d-b.d);
@@ -666,28 +664,29 @@ export async function createLife(map,before,waterAfter,opt){
   let glow=null,lampAt=[1e9,0,0];
   function light(x,y,zoom){if(!lamps||Math.hypot(x-lampAt[0],y-lampAt[1])<40&&Math.abs(zoom-lampAt[2])<.5)return;lampAt=[x,y,zoom];O.lamp.n=pool.n=O.sig.n=0;if(sigP&&zoom>14.6)for(let i=0;i<sigP.length;i+=7)if(Math.abs(sigP[i]-x)+Math.abs(sigP[i+1]-y)<2600)put(O.sig,sigP[i],sigP[i+1],0,sigP[i+2],zoom>17?1:1.35,sigP[i+3],0,1,[1,1,1],[1,1,1]);if(cross)cross.m.visible=zoom>15.4;if(medM)medM.m.visible=zoom>14.8;if(fenM)fenM.m.visible=zoom>15.3;if(zoom>15){const r=zoom>16?620:900;for(let i=0;i<lamps.length;i+=4){const d=Math.abs(lamps[i]-x)+Math.abs(lamps[i+1]-y);if(d<r){put(O.lamp,lamps[i],lamps[i+1],lamps[i+2],lamps[i+3],1,0,0,1,[1,1,1],[1,1,1]);put(pool,lamps[i]+Math.cos(lamps[i+3])*2.6,lamps[i+1]+Math.sin(lamps[i+3])*2.6,lamps[i+2],0,10,0,0,1)}}}flush(O.lamp);flush(O.sig);flush(pool,false)}
 
-  // ---- Bản đồ đổ bóng mặt trời (cả cây alpha-card cũng đổ bóng lá lỗ chỗ thật!)
-  let rt=null,shAt=[1e9,0,0],shKey='',shT=0;const shCam=new Camera;shCam.matrixAutoUpdate=false;
+  // ---- Bản đồ đổ bóng mặt trời (chỉ vẽ nhà, công trình & cây cận cảnh TN — KHÔNG vẽ 60.000 cây xa TF vào bóng đổ!)
+  let rt=null,shAt=[1e9,0,0],shKey='',shT=0,moving=false;const shCam=new Camera;shCam.matrixAutoUpdate=false;
+  map.on('movestart',()=>{moving=true});map.on('moveend',()=>{moving=false;shAt[0]=1e9});
   const none='void main(){gl_FragColor=vec4(1.);}';
   const treeShFrag=`varying vec2 vUv;varying float vK;void main(){if(vK>20.5&&vK<21.5&&texture2D(uLeafTex,vUv).a<.42)discard;if(vK>21.5&&vK<22.5&&texture2D(uPalmTex,vUv).a<.42)discard;gl_FragColor=vec4(1.);}`;
   const bldSh=sm(BLD_V,none,u),objSh=sm(OBJ_V,none,u),treeSh=sm(OBJ_V,treeShFrag,u,{defines:{TREE:1}});
 
   function shadow(){
-    const S=u.uSun.value,z=map.getZoom(),want=q>0&&S.z>.03&&z>14.2&&bldOk&&bldOn&&on;
+    const S=u.uSun.value,z=map.getZoom(),want=q>0&&S.z>.03&&z>14.5&&bldOk&&bldOn&&on;
     if(!want){u.uShP.value.x=0;return}
-    const n=q>1?2048:1024;
+    const n=q>1?1024:512;
     if(!rt||rt.width!==n){rt?.dispose();rt=new WebGLRenderTarget(n,n);rt.depthTexture=new DepthTexture(n,n,UnsignedIntType);rt.depthTexture.minFilter=rt.depthTexture.magFilter=NearestFilter;u.uSh.value=null;shAt[0]=1e9}
-    const r=Math.max(130,Math.min(1450,620*2**(17.3-z))),b=map.getBearing()*Math.PI/180,k=r*.45*Math.min(1,map.getPitch()/60);
+    const r=Math.max(120,Math.min(720,460*2**(17.3-z))),b=map.getBearing()*Math.PI/180,k=r*.45*Math.min(1,map.getPitch()/60);
     let[x,y]=cen();x+=Math.sin(b)*k;y+=Math.cos(b)*k;
-    const key=[Math.round(z*3),S.x.toFixed(3),S.y.toFixed(3),n,cells.reduce((a,c)=>a+(c.st===2),0),treeAt[2]].join(),now=performance.now();
+    const key=[Math.round(z*2),S.x.toFixed(3),S.y.toFixed(3),n,cells.reduce((a,c)=>a+(c.st===2),0)].join(),now=performance.now();
     u.uShP.value.x=Math.min(1,(S.z-.03)/.06)*(.55+.45*Math.min(1,Math.max(0,(S.z-.12)/.35)));
-    if(key===shKey&&Math.hypot(x-shAt[0],y-shAt[1])<r*.1||now-shT<140)return;
+    if(key===shKey&&Math.hypot(x-shAt[0],y-shAt[1])<r*.14||now-shT<(moving?420:180))return;
     shKey=key;shAt=[x,y];shT=now;
-    const e=Math.max(.5,S.z),h=Math.sqrt(1-e*e)/(Math.hypot(S.x,S.y)||1),L=new Vector3(S.x*h,S.y*h,e),X=new Vector3(-L.y,L.x,0).normalize(),Y=new Vector3().crossVectors(L,X),D=r*1.6+220,tx=2*r/n,cx0=Math.round((x*X.x+y*X.y)/tx)*tx,cy0=Math.round((x*Y.x+y*Y.y)/tx)*tx,cz0=x*L.x+y*L.y;
+    const e=Math.max(.5,S.z),h=Math.sqrt(1-e*e)/(Math.hypot(S.x,S.y)||1),L=new Vector3(S.x*h,S.y*h,e),X=new Vector3(-L.y,L.x,0).normalize(),Y=new Vector3().crossVectors(L,X),D=r*1.6+200,tx=2*r/n,cx0=Math.round((x*X.x+y*X.y)/tx)*tx,cy0=Math.round((x*Y.x+y*Y.y)/tx)*tx,cz0=x*L.x+y*L.y;
     shCam.projectionMatrix.set(X.x/r,X.y/r,0,-cx0/r,Y.x/r,Y.y/r,Y.z/r,-cy0/r,-L.x/D,-L.y/D,-L.z/D,cz0/D,0,0,0,1);
     shCam.projectionMatrixInverse.copy(shCam.projectionMatrix).invert();
-    u.uShM.value.copy(shCam.projectionMatrix);u.uShP.value.y=1/n;u.uShP.value.z=(tx*.9+.12)/(2*D);u.uSh.value=null;
-    const vis=front.children.map(o=>o.visible),keep=[[bGroup,bldSh],...LM.filter(o=>!o.glb).map(o=>[o.m,objSh]),...[...TN,...TF].map(o=>[o.m,treeSh])],old=[];
+    u.uShM.value.copy(shCam.projectionMatrix);u.uShP.value.y=1/n;u.uShP.value.z=(tx*.95+.14)/(2*D);u.uSh.value=null;
+    const vis=front.children.map(o=>o.visible),keep=[[bGroup,bldSh],...LM.filter(o=>!o.glb&&o.m.visible).map(o=>[o.m,objSh]),...(q>1?TN.map(o=>[o.m,treeSh]):[])],old=[];
     for(const o of front.children)o.visible=false;
     for(const[o,m]of keep){
       o.visible=true;
@@ -703,14 +702,14 @@ export async function createLife(map,before,waterAfter,opt){
     u.uSh.value=rt.depthTexture;
   }
 
-  // ---- Vòng vẽ + Cắt tỉa khu hình (Frustum Culling từng ô nhà & từng công trình)
-  const inv=new Matrix4,v4=new Vector4;let fps=60,acc=0,cnt=0,bad=0,auto=opt.quality==='auto',px0=map.getPixelRatio();
-  const setQ=n=>{q=n;map.setPixelRatio(n>1?px0:n?Math.min(px0,1.25):1);treeAt[0]=1e9;shAt[0]=1e9};
+  // ---- Vòng vẽ + Cắt tỉa khu hình + Điều tiết FPS thông minh giảm nóng máy & hết lag
+  const inv=new Matrix4,tmpM=new Matrix4,v4=new Vector4;let fps=60,acc=0,cnt=0,bad=0,auto=opt.quality==='auto',px0=Math.min(1.35,devicePixelRatio),bgT=0;
+  const setQ=n=>{q=n;map.setPixelRatio(n>1?px0:n?Math.min(px0,1.1):1);treeAt[0]=1e9;shAt[0]=1e9};
   const cen=()=>{const c=map.getCenter();return me?[me.x,me.y]:toXY(c.lng,c.lat)};
   const boot=gl=>{if(!R){R=new WebGLRenderer({canvas:map.getCanvas(),context:gl,antialias:true});R.autoClear=false;R.sortObjects=true;R.info.autoReset=true}};
   function frame(gl,args){
     boot(gl);
-    const m=new Matrix4().fromArray(args.defaultProjectionData.mainMatrix).multiply(local);
+    const m=tmpM.fromArray(args.defaultProjectionData.mainMatrix).multiply(local);
     cam.projectionMatrix.copy(m);inv.copy(m).invert();cam.projectionMatrixInverse.copy(inv);sky.uInv.value.copy(inv);
     v4.set(0,0,1,0).applyMatrix4(inv);u.uCam.value.set(v4.x/v4.w,v4.y/v4.w,v4.z/v4.w);
     // Tối ưu từng khung hình: ẩn các ô nhà và công trình nằm ngoài góc nhìn camera
@@ -727,12 +726,19 @@ export async function createLife(map,before,waterAfter,opt){
   const L1={id:'life-water',type:'custom',renderingMode:'3d',prerender(gl){if(!on)return;boot(gl);shadow()},render(gl,a){if(!on)return;frame(gl,a);draw(back)}},L2={id:'life',type:'custom',renderingMode:'3d',render(gl,a){if(!on)return;const z=map.getZoom();u.uGrow.value=Math.min(1,Math.max(0,(z-13.3)/.5));bGroup.visible=bldOn&&bldOk&&z>13.3;draw(front)}};
   const tick=n=>{
     raf=requestAnimationFrame(tick);if(!on||document.hidden){lastT=n;return}
-    const dt=(n-lastT)/1e3,z=map.getZoom();if(!me&&(q<1||z<13.3||opt.still)&&dt<(opt.still?1:.031))return;lastT=n;const d=Math.min(.06,dt);
+    const dt=(n-lastT)/1e3,z=map.getZoom();
+    // Điều tiết tốc độ khung hình: mượt 60fps khi đang kéo/zoom/chạy xe; tiết kiệm GPU 30fps khi đứng yên xem phố và 12fps khi nhìn toàn cảnh
+    const minDt=opt.still?1:(me||moving)?.016:z<14.0?.082:q>1?.027:.033;
+    if(dt<minDt)return;
+    lastT=n;const d=Math.min(.06,dt);
     const[x,y]=cen();
     if(opt.still){feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
-    u.uT.value+=d;if(N)sim(d,x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();
-    if(dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
-    if(acc>2){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>13.3){bad=fps<33?bad+1:0;if(bad>1){bad=0;setQ(q-1)}}}
+    u.uT.value+=d;if(N)sim(d,x,y,z);
+    // Khi đang kéo/zoom mạnh: chỉ cập nhật nhà/cây/đèn mỗi 180ms để chống giật khung hình!
+    if(!moving||n-bgT>180){bgT=n;feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
+    if(!moving)map.triggerRepaint();
+    if(!moving||dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
+    if(acc>1.5){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>13.5){bad=fps<34?bad+1:0;if(bad>0){bad=0;setQ(q-1)}}}
   };
   const put2=()=>{if(!map.getLayer('life-water'))map.addLayer(L1,map.getLayer(waterAfter)?waterAfter:undefined);if(!map.getLayer('life'))map.addLayer(L2,map.getLayer(before)?before:undefined)};put2();
   setQ(opt.quality==='low'?0:opt.quality==='medium'?1:opt.quality==='high'?2:q);raf=requestAnimationFrame(tick);
