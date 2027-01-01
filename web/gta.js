@@ -51,8 +51,14 @@ export function createGta(c){
 
   // ---- giao hàng
   function shop(me,a,b){const l=c.shops().filter(s=>{const d=Math.hypot(s.x-me.x,s.y-me.y);return d>a&&d<b});for(let i=0;i<12&&l.length;i++){const s=l[Math.random()*l.length|0],p=c.snap(s.x,s.y);if(p&&Math.hypot(p.x-s.x,p.y-s.y)<45)return{ten:s.ten,x:p.x,y:p.y,z:p.z}}return null}
-  function work(me){if(job){job=null;return say('Đã bỏ đơn hàng.',2.5)}const s=shop(me,60,450)||shop(me,60,1500);if(!s)return say('Quanh đây chưa có quán nào để nhận đơn.');job={...s,lay:true};say('Tới '+s.ten+' lấy hàng.')}
-  function jobs(me,dt){beam.visible=!!job;if(!job)return;beam.position.set(job.x,job.y,job.z);const d=Math.hypot(job.x-me.x,job.y-me.y);if(!job.lay&&(job.con-=dt)<0){job=null;return say('Trễ giờ, khách hủy đơn.')}
+  const viec=(me,dt)=>{jobs(me,dt);if(msgT>0&&(msgT-=dt)<=0)msg=''};
+  function work(me){if(job){const t=job.tour;job=null;return say(t?'Đã dừng tour.':'Đã bỏ đơn hàng.',2.5)}const s=shop(me,60,450)||shop(me,60,1500);if(!s)return say('Quanh đây chưa có quán nào để nhận đơn.');job={...s,lay:true};say('Tới '+s.ten+' lấy hàng.')}
+  // tour tham quan: chạy lần lượt qua các điểm, tới mỗi điểm nhận thưởng và nghe giới thiệu
+  const stop=(l,i)=>({...l[i],l,i,tour:true});
+  function tour(me,l){job=l.length>1?stop(l,1):null;say(l[0].loi,10)}
+  function jobs(me,dt){beam.visible=!!job;if(!job)return;beam.position.set(job.x,job.y,job.z);const d=Math.hypot(job.x-me.x,job.y-me.y);
+    if(job.tour){if(d>14||Math.abs(me.v)>9)return;const{l,i,loi}=job;pay(2e4);if(i+1<l.length){job=stop(l,i+1);say(loi+' Tiếp theo: '+job.ten+'.',11)}else{pay(5e4);job=null;say(loi+' Bạn đã đi hết tour, thưởng thêm '+vnd(5e4)+'!',12)}return}
+    if(!job.lay&&(job.con-=dt)<0){job=null;return say('Trễ giờ, khách hủy đơn.')}
     if(d>7||Math.abs(me.v)>5)return;if(job.lay){const s=shop(me,250,1100)||shop(me,60,3000);if(!s){job=null;return}const L=Math.hypot(s.x-me.x,s.y-me.y);job={...s,con:Math.round(35+L/5.5),tien:Math.round((15e3+L*45)/1e3)*1e3};say('Đã lấy hàng. Giao tới '+s.ten+'!')}else{const t=job.tien+(job.con>25?5e3:0);pay(t);job=null;say('Giao xong, nhận '+vnd(t)+'!',5)}}
 
   // ---- công an đuổi theo mạng đường, tới gần thì lao thẳng tới
@@ -98,7 +104,9 @@ export function createGta(c){
     for(const p of cops){veh(p);if(p.vis<.8)continue;const b=Math.floor(u.uT.value*5)%2;for(const k of[-1,1])put(O.beacon,p.x-Math.sin(p.h)*k*.34,p.y+Math.cos(p.h)*k*.34,p.z+1.62,p.h,1,0,0,p.vis,(k>0)===!!b?[.15,.35,3]:[.1,.12,.35],[0,0,0])}
     if(me.walk){me.pose=0;c.shade(me.x,me.y,me.z,.42,1);const z=me.z;me.z+=air;if(!me.fp&&!ST.person(me,1))put(O.man,me.x,me.y,me.z,me.h,1,me.ph,0,1,[.95,.95,.93],[.6,.55,.42]);me.z=z}else if(!me.fp)veh(me);else if(me.t==='moto'){me.empty=true;veh(me);me.empty=false}}
 
-  return{act,work,near,
+  return{act,work,near,tour,viec,
+    // công trình lớn không có trong lớp nhà vẫn cản được xe và người
+    khoi(x,y,a,dai,rong,h){const c0=Math.cos(a),s0=Math.sin(a);solid([[1,1],[-1,1],[-1,-1],[1,-1]].flatMap(([i,j])=>[x+c0*i*dai/2-s0*j*rong/2,y+s0*i*dai/2+c0*j*rong/2]),4,0,h)},
     // mắt người chơi: [lệch về trước, cao]
     eye:me=>me.walk?[.12,1.62+air+(Math.abs(me.v)>.3?Math.sin(performance.now()*(me.v>3?.016:.009))*.03:0)]:{moto:[-.5,1.45],car:[.35,1.3],suv:[.35,1.5],truck:[spec(me).hl*.75,2.2],bus:[spec(me).hl*.85,2.2]}[me.t]||[.3,1.5],room:me=>me.walk?.8:spec(me).hl+spec(me).r+.6,
     start(me){mine=[];cops=[];stars=bust=cool=hide=0;job=null;air=vz=0;Object.assign(me,{free:true,walk:false,vx:0,vy:0,w:0,st:0,mk:.55,vis:1,ph:0,pose:0,c:[.86,.16,.13],c2:[.98,.75,.2]});say('Xe này của bạn. Bấm F để xuống xe, M để nhận đơn giao hàng.',7)},
@@ -106,9 +114,9 @@ export function createGta(c){
     solids(med,fen,bo){for(const q of bo)strip(q,.15,4);for(const[,w,...q]of med)strip(q,w/20,1);for(const[,...q]of fen)strip(q,.12,2)},
     lakes(w){lakes=w.map(p=>{const f=r=>Float32Array.from(r,v=>v/10),o=f(p[0]),b=[1e9,1e9,-1e9,-1e9];for(let i=0;i<o.length;i+=2){b[0]=Math.min(b[0],o[i]);b[1]=Math.min(b[1],o[i+1]);b[2]=Math.max(b[2],o[i]);b[3]=Math.max(b[3],o[i+1])}return{p:o,b,h:p.slice(1).map(f)}})},
     cars:()=>[...mine,...cops],show,
-    step(me,dt,inp){if((wallAt-=dt)<0){wallAt=.5;walls(me.x,me.y)}if(me.walk)foot(me,dt,inp);else drive(me,dt,inp);slide(dt);police(me,dt);jobs(me,dt);if(msgT>0&&(msgT-=dt)<=0)msg='';
+    step(me,dt,inp){if((wallAt-=dt)<0){wallAt=.5;walls(me.x,me.y)}if(me.walk)foot(me,dt,inp);else drive(me,dt,inp);slide(dt);police(me,dt);viec(me,dt);
       const t=me.walk?0:spec(me).z;me.zo=(me.zo||0)+((me.walk?.25:t)-(me.zo||0))*Math.min(1,dt*3);if(!me.walk)me.ch=wrap(me.ch+wrap(me.h-me.ch)*Math.min(1,dt*6))},
-    state(me){const o=me.free&&me.walk?near(me):null,n=c.net();return{free:!!me.free,walk:!!me.walk,xe:o?spec(o).ten:'',stars,money:vnd(money),msg,street:me.free&&me.gr?n.names[n.E[me.gr.e*7+6]]:null,job:job&&{ten:job.ten,lay:!!job.lay,d:Math.round(Math.hypot(job.x-me.x,job.y-me.y)),con:job.lay?0:Math.ceil(job.con)}}},
+    state(me){const o=me.free&&me.walk?near(me):null,n=c.net();return{free:!!me.free,walk:!!me.walk,xe:o?spec(o).ten:'',stars,money:vnd(money),msg,street:me.free&&me.gr?n.names[n.E[me.gr.e*7+6]]:null,job:job&&{tour:job.tour&&[job.i+1,job.l.length],ten:job.ten,lay:!!job.lay,d:Math.round(Math.hypot(job.x-me.x,job.y-me.y)),con:job.lay?0:Math.ceil(job.con)}}},
     // bản đồ nhỏ, hướng nhìn luôn ở phía trên
     mini(me,g,S){if(!c.net().grid)return;const{E,P,W,grid}=c.net(),R=150,k=S/2/R,a=me.ch+me.yaw,cs=Math.sin(a),sn=Math.cos(a),pt=(x,y)=>{const X=x-me.x,Y=y-me.y;return[S/2+(X*cs-Y*sn)*k,S/2-(X*sn+Y*cs)*k]};g.clearRect(0,0,S,S);g.save();g.beginPath();g.arc(S/2,S/2,S/2,0,7);g.clip();g.fillStyle='#24323bd9';g.fillRect(0,0,S,S);g.lineCap=g.lineJoin='round';const seen=new Set;
       for(let i=Math.floor((me.x-R)/250);i<=Math.floor((me.x+R)/250);i++)for(let j=Math.floor((me.y-R)/250);j<=Math.floor((me.y+R)/250);j++)for(const e of grid.get(i*1e4+j)||[]){if(seen.has(e))continue;seen.add(e);const cl=E[e*7+2],st=E[e*7+4];g.strokeStyle=cl<6?'#f4f1e6':'#93a3ab';g.lineWidth=Math.max(1.2,W[cl]*k*1.1);g.beginPath();for(let q=0;q<E[e*7+5];q++)g.lineTo(...pt(P[(st+q)*4],P[(st+q)*4+1]));g.stroke()}

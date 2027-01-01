@@ -635,7 +635,7 @@ export async function createLife(map,before,waterAfter,opt){
       at(o,o.e,o.s);side(o);const a=Math.min(1,dt*7);o.x+=(o.sx-o.x)*a+o.dx*o.v*dt*(1-a);o.y+=(o.sy-o.y)*a+o.dy*o.v*dt*(1-a);if(Math.hypot(o.sx-o.x,o.sy-o.y)>25){o.x=o.sx;o.y=o.sy}o.z+=(o.tz-o.z)*Math.min(1,dt*8);
       let dh=Math.atan2(o.dy,o.dx)-o.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));o.h+=dh*Math.min(1,dt*6);o.ln+=((o.foot?0:o.t[0]==='m'?Math.max(-.4,Math.min(.4,-dh*.9)):0)-o.ln)*Math.min(1,dt*6);o.ph+=dt*(o.foot?5.6*o.sp:0);
       if(o.foot){o.pose=0;person(o,sc);continue}const sr=o.t[0]==='m'?.72:LEN[o.t]*.3;for(const q of o.t[0]==='m'?[0]:[-1,1])put(shadeT,o.x+Math.cos(o.h)*q*sr*.75*sc,o.y+Math.sin(o.h)*q*sr*.75*sc,o.z,0,sr*sc,0,0,o.vis);if(!(o.t[0]==='m'?ST.moto(o,sc,o.t==='moto2'):ST.car(o,sc)))put(O[o.t],o.x,o.y,o.z,o.h,sc,o.ph,o.ln,o.vis,o.c,o.c2)}
-    if(me){if(me.free){GT.step(me,dt,input);GT.show(me)}else drive(dt);follow(dt)}ST.end();
+    if(me){if(me.free){GT.step(me,dt,input);GT.show(me)}else{drive(dt);GT.viec(me,dt)}follow(dt)}ST.end();
     for(const k in O)if(!STAY.includes(k))flush(O[k]);flush(shadeT,false);
     O.barge.n=O.boat.n=O.wake.n=0;const bs=Math.min(2.6,Math.max(1,2**((15.6-zoom)*.6)));
     if(zoom>12.4)for(const b of B){b.s+=b.v*dt;if(b.s>b.L-1)b.s=0;const p=b.p,t=b.s/60|0,i=Math.min(t,p.length/2-2),f=b.s/60-i,g=(j)=>[p[j*2],p[j*2+1]],m=b.d>0?g:j=>g(p.length/2-1-j),[ax,ay]=m(i),[cx,cy]=m(i+1);const X=ax+(cx-ax)*f,Y=ay+(cy-ay)*f,h=Math.atan2(cy-ay,cx-ax);b.h??=h;let dh=h-b.h;dh=Math.atan2(Math.sin(dh),Math.cos(dh));b.h+=dh*Math.min(1,dt*.8);const v=Math.min(1,b.s/80,(b.L-b.s)/80);if(v<=0)continue;put(b.big?O.barge:O.boat,X,Y,0,b.h,bs,0,0,v,b.c,b.c2);put(O.wake,X-Math.cos(b.h)*(b.big?10:0)*bs,Y-Math.sin(b.h)*(b.big?10:0)*bs,.12,b.h,bs*(b.big?5.5:2.6),0,0,v,b.c,b.c2)}
@@ -774,7 +774,7 @@ export async function createLife(map,before,waterAfter,opt){
     for(let i=0;i<n;i++){const a=Math.floor(xy[i*2]/500),b=Math.floor(xy[i*2+1]/500),k=a*1e4+b;if(k!==key){key=k;cs.push({x:a*250+125,y:b*250+125,a:i,b:i})}cs[cs.length-1].b=i+1}
     trees={xy,ts,cells:cs};
     idx=await ask('idx');idx.forEach((c,i)=>cells.push({x:c[0],y:c[1],i,st:0,m:null}));
-    const g=await ask('graph');({E,P,W,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);RD.build(g);opt.onRoads?.(on);GT.solids(g.med,g.fen.f,g.rail);
+    const g=await ask('graph');({E,P,W,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);RD.build(g);opt.onRoads?.(on);GT.solids(g.med,g.fen.f,g.rail);GT.khoi(869,253,-.06,53,43,9);
     for(const q of g.rail){let s=[q[0],q[1]],n=0;const add=()=>{if(s.length<4)return;const x=s[0]/10,y=s[1]/10,k=Math.floor(x/250)*1e4+Math.floor(y/250);(bank.get(k)??bank.set(k,{x:Math.floor(x/250)*250+125,y:Math.floor(y/250)*250+125,q:[],m:null}).get(k)).q.push(s)};for(let i=2;i<q.length;i+=2){n+=Math.hypot(q[i]-q[i-2],q[i+1]-q[i-1]);s.push(q[i],q[i+1]);if(n>1500){add();s=[q[i],q[i+1]];n=0}}add()}
     {const k=M.kit(),w=[.95,.95,.93];
       const arrow=(p,v)=>{
@@ -831,7 +831,7 @@ export async function createLife(map,before,waterAfter,opt){
     street(lng,lat){if(!N)return null;const[x,y]=toXY(lng,lat);let b=null;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const nm=names[E[e*7+6]];if(!nm)continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5]-1;k++){const A=(st+k)*4,vx=P[A+4]-P[A],vy=P[A+5]-P[A+1],t=Math.max(0,Math.min(1,((x-P[A])*vx+(y-P[A+1])*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(P[A]+vx*t-x,P[A+1]+vy*t-y);if(!b||d<b.d)b={d,name:nm}}}return b},
     ride:{ready:()=>!!N,input,active:()=>!!me,
       start(lng,lat,cb){const[x,y]=toXY(lng,lat),b=snap(x,y);if(!b)return false;const e=b.e;me={me:true,e,k:0,s:b.s,dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,yaw:0,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=input.turn=input.run=input.jump=0;GT.start(me);map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
-      act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
+      act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},tour(l){if(me)GT.tour(me,l.map(s=>{const[x,y]=toXY(s.lng,s.lat),b=snap(x,y)||{x,y,z:0};return{ten:s.ten,loi:s.loi,x:b.x,y:b.y,z:b.z}}))},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
       // bật tắt tự chạy theo đường
       auto(){if(!me||me.walk)return false;if(me.free){const b=snap(me.x,me.y);if(!b)return false;at(me,b.e,b.s);me.e=b.e;me.s=b.s;me.k=0;me.dir=Math.cos(me.h)*me.dx+Math.sin(me.h)*me.dy<0?-me.dir:me.dir;if(!can(me.e,me.dir))me.dir*=-1;me.v=Math.max(0,me.v);me.want=0;me.hold=false;me.free=false}else{me.free=true;me.vx=Math.cos(me.h)*me.v;me.vy=Math.sin(me.h)*me.v}return true},
       turn(d){if(me)me.want=me.want===d?0:d},view(){if(!me)return;me.fp=!me.fp;me.yaw=0;me.fpp=83.5},

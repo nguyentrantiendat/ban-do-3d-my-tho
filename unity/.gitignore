@@ -1,0 +1,13 @@
+# Unity tự tạo lại; khối 3D và ảnh sinh từ tools/unity và tools/blender
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/obj/
+/Build/
+/Assets/DuLieu*
+/Assets/Anh*
+/Assets/Sinh*
+*.csproj
+*.sln
+*.slnx

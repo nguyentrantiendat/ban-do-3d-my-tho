@@ -1,0 +1,116 @@
+// Cắt khu chợ Mỹ Tho, kênh Bảo Định, Cầu Quay từ dữ liệu bản đồ thành khối 3D cho game Unity.
+// Chạy: node tools/unity/xuat_khu_pho.mjs  (ghi vào unity/Assets/DuLieu và public/game/khu.json)
+import * as esbuild from 'esbuild';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {pathToFileURL} from 'node:url';
+import {canhDuong,PHO} from './pho_that.mjs';import {dungPho} from './dung_pho.mjs';
+const cdt2d=createRequire(import.meta.url)('cdt2d');
+const CHOI=[650,1170,-70,450],XEM=[CHOI[0]-170,CHOI[1]+170,CHOI[2]-170,CHOI[3]+170],O=130;
+const trong=(x,y,b=XEM)=>x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3];
+// dùng lại đúng mã dựng hình của bản đồ
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'khu-'));
+fs.writeFileSync('web/.xuat-tam.js',`export * as M from './models.js';export {LANDMARKS,fences} from './landmarks.js';export {rail} from './shore.js';import './life-worker.js';`);
+try{await esbuild.build({entryPoints:['web/.xuat-tam.js'],bundle:true,format:'esm',platform:'node',outfile:tmp+'/k.mjs',plugins:[{name:'ex',setup(b){b.onLoad({filter:/life-worker\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8')+'\nglobalThis.BO_NHA=EX;',loader:'js'}))}}],define:{__V__:'"x"'},logLevel:'error'})}finally{fs.rmSync('web/.xuat-tam.js')}
+globalThis.fetch=async u=>{const b=fs.readFileSync('public'+u.split('?')[0]);return{ok:true,json:async()=>JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}};
+globalThis.onmessage=null;const cho=new Map;let so=0;globalThis.postMessage=m=>{const[a,b]=cho.get(m.id);m.error?b(Error(m.error)):a(m.r)};
+const {M,LANDMARKS,fences,rail}=await import(pathToFileURL(tmp+'/k.mjs'));
+const hoi=(op,n)=>new Promise((a,b)=>{cho.set(++so,[a,b]);globalThis.onmessage({data:{id:so,op,n}})});
+const idx=await hoi('idx'),g=await hoi('graph');
+
+// Cầu Quay trong game: hạ 1,3 m và dốc ngắn 13 m để không đè lên ngã tư ven kênh. Giữ khớp với KhuPho.Cao trong Unity.
+const HA=1.3,DC=2.4,DOC=13,uv=(x,y)=>{const a=x-942.5,b=y-93.5,c=Math.cos(-.08),s=Math.sin(-.08);return[a*c+b*s,b*c-a*s]},cz=u=>{u=Math.abs(u);return u<32?DC:u<32+DOC?DC*(.5+.5*Math.cos((u-32)/DOC*Math.PI)):0};
+for(let i=0;i<g.P.length;i+=4){const[u,v]=uv(g.P[i],g.P[i+1]);if(Math.abs(u)<60&&Math.abs(v)<14)g.P[i+2]=Math.abs(v)<5.5?cz(u):Math.abs(u)>39?cz(u)*Math.max(0,1-(Math.abs(v)-5.5)/3):0}
+const nuoc=JSON.parse(fs.readFileSync('public/data/water.json')).water.map(p=>p.map(r=>{const o=[];for(let i=0;i<r.length;i+=2)o.push([r[i]/10,r[i+1]/10]);return o}));
+const trongVong=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++)if((r[i][1]>y)!==(r[j][1]>y)&&x<(r[j][0]-r[i][0])*(y-r[i][1])/(r[j][1]-r[i][1])+r[i][0])c=!c;return c};
+const laNuoc=(x,y)=>nuoc.some(p=>trongVong(p[0],x,y)&&!p.slice(1).some(r=>trongVong(r,x,y)));
+// ---- canh tim đường và bề rộng theo Street View
+const nhaDs=[];for(let n=0;n<idx.length;n++){const ox=idx[n][0]*1e3,oy=idx[n][1]*1e3;if(ox+1000<XEM[0]||ox>XEM[1]||oy+1000<XEM[2]||oy>XEM[3])continue;const w=await hoi('wall',n);for(let i=0;i<w.length;){const m=w[i++];i++;const p=[];for(let k=0;k<m;k++,i+=2)p.push([w[i],w[i+1]]);if(p.some(q=>trong(...q)))nhaDs.push(p)}}
+const CHO=(()=>{const C=Math.cos(-.06),S=Math.sin(-.06);return[[-26.5,-21.5],[26.5,-21.5],[26.5,21.5],[-26.5,21.5]].map(([u,v])=>[869+u*C-v*S,253+u*S+v*C])})();
+const that=canhDuong(g,[...nhaDs,CHO],laNuoc,(x,y)=>trong(x,y));
+if(process.env.SO){fs.writeFileSync(process.env.SO,JSON.stringify({nha:nhaDs,cho:CHO,nuoc:nuoc.map(p=>p[0]).filter(r=>r.some(q=>trong(...q))),c:that.C.filter(d=>d.K).map(d=>({t:d.ten,c:d.c,w:d.w,he:d.he,p:d.p,cu:d.cu})),bo:[...that.bo]}));process.exit(0)}
+const boNha=new Set([...that.bo].filter(a=>a[1]>3).map(a=>a[0]));for(const i of boNha)if(nhaDs[i]){const p=nhaDs[i],x=p.reduce((s,q)=>s+q[0],0)/p.length,y=p.reduce((s,q)=>s+q[1],0)/p.length;BO_NHA.push([x-.06,x+.06,y-.06,y+.06])}
+const denCu=g.lamps.slice(),RW=e=>that.C[e].w,RH=e=>that.C[e].K?that.C[e].he:0;
+for(let i=0;i<g.lamps.length;i+=4){const m=that.doi(g.lamps[i],g.lamps[i+1]);if(m.q>14||m.d.K.giu)continue;const n=that.phap(m.d.p,m.k),c=m.d.cu[m.k],s=(g.lamps[i]-c[0])*n[0]+(g.lamps[i+1]-c[1])*n[1]>0?1:-1,t=(g.lamps[i]-c[0])*n[1]-(g.lamps[i+1]-c[1])*n[0],o=m.d.w/2+.45;g.lamps[i]=m.d.p[m.k][0]+n[0]*o*s+n[1]*t;g.lamps[i+1]=m.d.p[m.k][1]+n[1]*o*s-n[0]*t}
+for(let i=0;i<g.sig.length;i+=7){const m=that.doi(g.sig[i],g.sig[i+1]);if(m.q<20){g.sig[i]+=m.dx;g.sig[i+1]+=m.dy;if((m.d.c<6))g.sig[i+4]=m.d.w}}
+g.E=that.E;g.P=that.P;g.N=that.N;
+// ---- gom tam giác theo ô O mét để Unity bỏ bớt phần khuất
+const ra=[];
+const lo=(ten)=>{const T=new Map;return{them(v,tri){const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3,cy=(tri[0][1]+tri[1][1]+tri[2][1])/3;if(!trong(cx,cy))return;const k=Math.floor(cx/O)+'_'+Math.floor(cy/O);let t=T.get(k);if(!t)T.set(k,t={m:new Map,v:[],i:[]});for(let a=0;a<3;a++){const q=v[a],s=q.map(z=>z.toFixed(3)).join();let j=t.m.get(s);if(j===undefined){j=t.v.length;t.m.set(s,j);t.v.push(q)}t.i.push(j)}},xong(){for(const[k,t]of T)ra.push({ten:ten+'_'+k,v:t.v,i:t.i})}}};
+// đỉnh: x,y,z | uv0 (4) | uv1 (4) | màu (4)
+const nha=lo('nha');
+for(let n=0;n<idx.length;n++){const ox=idx[n][0]*1e3,oy=idx[n][1]*1e3;if(ox+1000<XEM[0]-50||ox>XEM[1]+50||oy+1000<XEM[2]-50||oy>XEM[3]+50)continue;const c=await hoi('cell',n);
+  const d=j=>[ox+c.P[j*3],oy+c.P[j*3+1],c.P[j*3+2],c.T[j*2]/20,c.T[j*2+1]/20,c.K[j*4+3],0,0,0,0,0,c.K[j*4]/255,c.K[j*4+1]/255,c.K[j*4+2]/255,1];
+  for(let i=0;i<c.I.length;i+=3){const t=[d(c.I[i]),d(c.I[i+1]),d(c.I[i+2])];nha.them(t,t)}}
+nha.xong();
+
+// ---- vật thể dựng bằng kit()
+const vat=lo('vat'),cay=lo('cay');
+const dat=(l,geo,x,y,z,a,s=1)=>{const p=geo.attributes.position.array,c=geo.attributes.aCol.array,u=geo.attributes.aUv.array,nn=geo.attributes.aN.array,C=Math.cos(a),S=Math.sin(a);
+  for(let i=0;i<p.length/3;i+=3){const t=[0,1,2].map(k=>{const j=i+k,X=p[j*3]*s,Y=p[j*3+1]*s,nx=nn[j*3],ny=nn[j*3+1];return[x+X*C-Y*S,y+X*S+Y*C,z+p[j*3+2]*s,u[j*2],u[j*2+1],c[j*4+3],0,nx*C-ny*S,ny*C+nx*S,nn[j*3+2],0,c[j*4],c[j*4+1],c[j*4+2],1]});l.them(t,t)}};
+for(const[ten,f,x,y,a]of LANDMARKS)if(ten!=='choMyTho'&&trong(x,y)){const o=f();if(ten==='cauQuay'){const p=o.attributes.position.array;for(let i=0;i<p.length;i+=9)if(Math.abs(p[i])>32.3)for(let j=0;j<9;j++)p[i+j]=0}dat(vat,o,x,y,ten==='cauQuay'?-HA:0,a)}
+{const k=M.kit();for(const q of g.rail)rail(k,q);fences(k,g.fen);dat(vat,k.done(),0,0,0,0)}
+{const den=M.lamp();for(let i=0;i<g.lamps.length;i+=4){const[u,v]=uv(g.lamps[i],g.lamps[i+1]);if(Math.abs(u)<50&&Math.abs(v)<7.5)continue;dat(vat,den,g.lamps[i],g.lamps[i+1],0,g.lamps[i+3])}}
+{const k=M.kit(),w=[.95,.95,.93],q=g.sig;for(let i=0;i<q.length;i+=7){const a=q[i+2],c=Math.cos(a),s=Math.sin(a),hw=q[i+4]/2,o=q[i+6],bx=q[i]+s*o,by=q[i+1]-c*o,p=(u,v)=>[bx+c*u-s*v,by+s*u+c*v,.055];for(let v=-hw+.35;v<hw-.55;v+=1)k.quad(p(-3.5,v),p(-.55,v),p(-.55,v+.52),p(-3.5,v+.52),w)}dat(vat,k.done(),0,0,0,0)}
+// dốc Cầu Quay phủ mặt phẳng trơn lên các bậc của mô hình
+{const k=M.kit(),h=u=>cz(u)+.02,c=[.52,.52,.51],b=[.72,.71,.67];for(const s of[-1,1])for(let i=0;i<DOC;i++){const a=32+i,d=a+1;k.quad([s*a,-5,h(a)],[s*d,-5,h(d)],[s*d,5,h(d)],[s*a,5,h(a)],c,18);for(const o of[-5,5]){k.quad([s*a,o,0],[s*d,o,0],[s*d,o,h(d)],[s*a,o,h(a)],b,18);if(i<8)for(const q of[-.12,.12])k.quad([s*a,o+q,h(a)],[s*d,o+q,h(d)],[s*d,o+q,h(d)+.7],[s*a,o+q,h(a)+.7],b,12);if(i<8)k.quad([s*a,o-.12,h(a)+.7],[s*d,o-.12,h(d)+.7],[s*d,o+.12,h(d)+.7],[s*a,o+.12,h(a)+.7],b,12)}}dat(vat,k.done(),942.5,93.5,0,-.08)}
+// rào chắn nơi đường đi ra khỏi khu chơi
+const rao=[];{const k=M.kit();for(let e=0;e<g.E.length/7;e++){if(g.E[e*7+2]>8)continue;const st=g.E[e*7+4],ct=g.E[e*7+5],w=RW(e)/2+.6;for(let j=0;j<ct-1;j++){const A=(st+j)*4,a=[g.P[A],g.P[A+1]],b=[g.P[A+4],g.P[A+5]];if(trong(...a,CHOI)===trong(...b,CHOI))continue;let t0=0,t1=1;for(let n=0;n<20;n++){const t=(t0+t1)/2,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;trong(x,y,CHOI)===trong(...a,CHOI)?t0=t:t1=t}const x=a[0]+(b[0]-a[0])*t0,y=a[1]+(b[1]-a[1])*t0,l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=-(b[1]-a[1])/l,v=(b[0]-a[0])/l,n=Math.max(2,Math.round(w*2/.8));
+  for(let i=0;i<n;i++)for(const z of[.55,1]){const s0=-w+i/n*2*w,s1=s0+2*w/n,c=i%2?[.95,.94,.9]:[.86,.2,.16];for(const o of[-.05,.05])k.quad([x+u*s0+v*o,y+v*s0-u*o,z-.14],[x+u*s1+v*o,y+v*s1-u*o,z-.14],[x+u*s1+v*o,y+v*s1-u*o,z+.14],[x+u*s0+v*o,y+v*s0-u*o,z+.14],c)}
+  for(const s of[-w,w])k.box(x+u*s,y+v*s,.6,.14,.14,1.2,'#5b6468');rao.push([x+u*-w,y+v*-w,x+u*w,y+v*w])}}dat(vat,k.done(),0,0,0,0)}
+const pho=dungPho({M,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha:lo('nha_moi'),bien:lo('bien'),day:lo('day'),dat,vat});
+vat.xong();
+const tb=fs.readFileSync('public/data/trees.bin'),nt=tb.length/6,thanh=[];for(let i=0;i<nt;i++){const x=tb.readInt16LE(i*4)/2,y=tb.readInt16LE(i*4+2)/2,t=tb[nt*4+i*2],s=tb[nt*4+i*2+1]/100;if(!s||!trong(x,y)||pho.trenDuong(x,y,.3))continue;dat(cay,M.tree(t,!trong(x,y,CHOI)),x,y,0,i*1.7%6.28,s);thanh.push([x,y,.25*s])}
+pho.cay(cay,thanh);
+cay.xong();
+
+// ---- mặt đường và vỉa hè (theo web/roads.js)
+const {E,P,W,N,own}=g,ne=E.length/7,div=new Set(own),deg=new Uint8Array(N.length/2),wid=new Float32Array(N.length/2),wa=new Float32Array(N.length/2),hn=new Float32Array(N.length/2).fill(9),mn=new Float32Array(N.length/2),bn=new Uint8Array(N.length/2).fill(1),zz=new Float32Array(N.length/2);
+for(let e=0;e<ne;e++){const c=E[e*7+2],st=E[e*7+4],ct=E[e*7+5];for(const[v,z]of[[E[e*7],P[st*4+2]],[E[e*7+1],P[(st+ct-1)*4+2]]]){const w=RW(e)/2,he=RH(e),K=that.C[e].K;if(c<8)deg[v]++;if(w>wid[v]&&c<10)wid[v]=w;if(c<8&&w>wa[v])wa[v]=w;if(he>0){hn[v]=Math.min(hn[v],he);mn[v]=K.mat}else if(c<7)hn[v]=Math.min(hn[v],.01);if(c<8&&!K?.bt)bn[v]=0;zz[v]=z}}
+for(const walk of[true,false]){const l=lo(walk?'viahe':'duong');
+  const cao=(z,c)=>z+(z>.3?.07:walk?.02:.035+(8-Math.min(8,c))*.0025),D=(x,y,z,c,r,q)=>[x,y,cao(z,c),...r,...q,1,1,1,1];
+  for(let d=0;d<deg.length;d++){if(!(walk?wa[d]&&hn[d]<9&&hn[d]>.1:wid[d])||zz[d]>.05||!trong(N[d*2],N[d*2+1]))continue;const h=walk?wa[d]:wid[d],o=walk?h+hn[d]:h,cl=wa[d]?(bn[d]?8:4):8,x=N[d*2],y=N[d*2+1],q=[cl+.2,walk?mn[d]:1,0,0],m=D(x,y,zz[d],cl-.5,[0,0,walk?h:h+2,0],q),R=k=>{const a=k/16*6.28319;return D(x+Math.cos(a)*o,y+Math.sin(a)*o,zz[d],cl-.5,walk?[o,a*o,h,0]:[0,0,h+2,0],q)};for(let k=0;k<16;k++){const t=[m,R(k),R(k+1)];l.them(t,t)}}
+  for(let e=0;e<ne;e++){if(E[e*7+5]<2)continue;const c=E[e*7+2],f=E[e*7+3],st=E[e*7+4],ct=E[e*7+5],h=RW(e)/2,K=that.C[e].K,he=RH(e),L=P[(st+ct-1)*4+3];let hi=false,gan=false;for(let k=0;k<ct;k++){if(P[(st+k)*4+2]>.3)hi=true;if(trong(P[(st+k)*4],P[(st+k)*4+1]))gan=true}if(!gan||walk&&(hi||!he))continue;
+    const one=(f&24)!==24&&c<6,half=one&&div.has(e),out=f&8?1:-1,j=k=>{const w=E[e*7+k];return deg[w]>2?wa[w]+1.6:0},cv=!K?c:K.bt?8:K.vach?Math.min(c,4):6,rn=e*.6180339%1,q=[cv+rn*(cv===6?.42:.98),walk?K.mat:one&&!PHO[that.C[e].ten]?1:0,j(0),j(1)],hl=walk?h+(half&&out>0?.3:he):h,hr=walk?h+(half&&out<0?.3:he):h;let tr=null;
+    for(let k=0;k<ct;k++){const p=(st+k)*4,A=(st+Math.max(0,k-1))*4,B=(st+Math.min(ct-1,k+1))*4;let dx=P[B]-P[A],dy=P[B+1]-P[A+1];const s=Math.hypot(dx,dy)||1;dx/=s;dy/=s;let mt=1;if(k&&k<ct-1){const ux=P[B]-P[p],uy=P[B+1]-P[p+1],ul=Math.hypot(ux,uy)||1;mt=Math.min(1.6,1/Math.max(.5,(ux*dx+uy*dy)/ul))}
+      const a=D(P[p]-dy*hl*mt,P[p+1]+dx*hl*mt,P[p+2],c,[hl,P[p+3],h,L],q),b=D(P[p]+dy*hr*mt,P[p+1]-dx*hr*mt,P[p+2],c,[-hr,P[p+3],h,L],q);if(tr){let t=[tr[0],tr[1],a];l.them(t,t);t=[tr[1],b,a];l.them(t,t)}tr=[a,b]}}
+  if(walk)for(const p of g.pave)for(let i=0;i+7<p.length;i+=4){const Q=(i,o,z)=>D(p[i]+p[i+2]*o,p[i+1]+p[i+3]*o,-.004,9,[z+.3,i/2,0,0],[0,1,0,0]);let t=[Q(i,-.4,.24),Q(i,9,9.6),Q(i+4,-.4,.24)];l.them(t,t);t=[Q(i,9,9.6),Q(i+4,9,9.6),Q(i+4,-.4,.24)];l.them(t,t)}
+  l.xong()}
+
+// ---- đất, bờ kè, mặt nước: chia tam giác theo bờ nước thật
+const cat=(a,b)=>{let t0=0,t1=1;const d=[b[0]-a[0],b[1]-a[1]];for(const[p,q]of[[-d[0],a[0]-XEM[0]],[d[0],XEM[1]-a[0]],[-d[1],a[1]-XEM[2]],[d[1],XEM[3]-a[1]]]){if(!p){if(q<0)return null;continue}const r=q/p;if(p<0)t0=Math.max(t0,r);else t1=Math.min(t1,r)}return t0<t1?[[a[0]+d[0]*t0,a[1]+d[1]*t0],[a[0]+d[0]*t1,a[1]+d[1]*t1]]:null};
+const pt=[],ma=new Map,them=p=>{const k=p[0].toFixed(2)+','+p[1].toFixed(2);if(!ma.has(k)){ma.set(k,pt.length);pt.push([+p[0].toFixed(2),+p[1].toFixed(2)])}return ma.get(k)},canh=[],bo=[];
+for(const p of nuoc)for(const r of p)for(let i=0;i<r.length;i++){const s=cat(r[i],r[(i+1)%r.length]);if(!s||Math.hypot(s[0][0]-s[1][0],s[0][1]-s[1][1])<.02)continue;const a=them(s[0]),b=them(s[1]);if(a!==b){canh.push([a,b]);bo.push(s)}}
+for(const p of[[XEM[0],XEM[2]],[XEM[1],XEM[2]],[XEM[1],XEM[3]],[XEM[0],XEM[3]]])them(p);
+for(const[ax,v]of[[0,XEM[0]],[0,XEM[1]],[1,XEM[2]],[1,XEM[3]]]){const l=pt.map((p,i)=>i).filter(i=>Math.abs(pt[i][ax]-v)<.02).sort((a,b)=>pt[a][1-ax]-pt[b][1-ax]);for(let i=1;i<l.length;i++)canh.push([l[i-1],l[i]])}
+const tam=cdt2d(pt,canh,{exterior:false}),dd=lo('dat'),nn=lo('nuoc'),ke=lo('vat_ke');
+const chia=(l,t,z,uv)=>{const s=Math.max(...[0,1,2].map(i=>Math.hypot(t[i][0]-t[(i+1)%3][0],t[i][1]-t[(i+1)%3][1])));if(s>O){const k=[0,1,2].reduce((m,i)=>Math.hypot(t[i][0]-t[(i+1)%3][0],t[i][1]-t[(i+1)%3][1])>=s?i:m,0),a=t[k],b=t[(k+1)%3],c=t[(k+2)%3],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];chia(l,[a,m,c],z);chia(l,[m,b,c],z);return}const v=t.map(p=>[p[0],p[1],z,0,0,0,0,0,0,0,0,1,1,1,1]);l.them(v,v)};
+for(const t of tam){const q=t.map(i=>pt[i]),x=(q[0][0]+q[1][0]+q[2][0])/3,y=(q[0][1]+q[1][1]+q[2][1])/3;laNuoc(x,y)?chia(nn,q,-1.5):chia(dd,q,0)}
+{const k=M.kit(),c=[.66,.64,.59];for(const[a,b]of bo)k.quad([...a,-2.2],[...b,-2.2],[...b,.03],[...a,.03],c,18);dat(ke,k.done(),0,0,0,0)}
+dd.xong();nn.xong();ke.xong();
+
+// ---- va chạm: đoạn thẳng 2D [x1,y1,x2,y2,loại]; 0 nhà, 1 bờ nước (bỏ khi đang trên cầu), 2 thành cầu, 3 rào
+const va=[],f1=x=>Math.round(x*100)/100;let soNha=0;
+for(let n=0;n<idx.length;n++){const ox=idx[n][0]*1e3,oy=idx[n][1]*1e3;if(ox+1000<CHOI[0]||ox>CHOI[1]||oy+1000<CHOI[2]||oy>CHOI[3])continue;const w=await hoi('wall',n);for(let i=0;i<w.length;){const m=w[i++];i++;const p=[];for(let k=0;k<m;k++,i+=2)p.push([w[i],w[i+1]]);if(!p.some(q=>trong(...q,CHOI)))continue;soNha++;p.forEach((a,k)=>{const b=p[(k+1)%m];va.push([...a,...b,0])})}}
+for(const[a,b]of bo)if(trong(...a,CHOI)||trong(...b,CHOI))va.push([...a,...b,1]);
+{const C=Math.cos(-.08),S=Math.sin(-.08),q=(u,v)=>[942.5+u*C-v*S,93.5+u*S+v*C];for(const s of[-1,1]){va.push([...q(-32,s*6.4),...q(32,s*6.4),2]);for(const e of[-1,1])va.push([...q(e*32,s*5),...q(e*40,s*5),4],[...q(e*32,s*5),...q(e*32,s*6.6),2])}}
+{const C=Math.cos(-.06),S=Math.sin(-.06),q=(u,v)=>[869+u*C-v*S,253+u*S+v*C],c=[[-26.5,-21.5],[26.5,-21.5],[26.5,21.5],[-26.5,21.5]];c.forEach((a,i)=>va.push([...q(...a),...q(...c[(i+1)%4]),0]))}
+for(const r of rao)va.push([...r,3]);
+va.push(...pho.va);thanh.push(...pho.thanh);
+for(const[t,...q]of g.fen.f)for(let i=0;i+3<q.length;i+=2)if(trong(q[i]/10,q[i+1]/10,CHOI))va.push([q[i]/10,q[i+1]/10,q[i+2]/10,q[i+3]/10,3]);
+for(const q of g.rail)for(let i=0;i+3<q.length;i+=2)if(trong(q[i]/10,q[i+1]/10,CHOI))va.push([q[i]/10,q[i+1]/10,q[i+2]/10,q[i+3]/10,1]);
+{const[a,b,c,d]=CHOI;va.push([a,c,b,c,3],[b,c,b,d,3],[b,d,a,d,3],[a,d,a,c,3])}
+
+// ---- mạng đường cho dòng xe, bản đồ nhỏ và chỉ đường
+const duong=[];for(let e=0;e<ne;e++){const c=E[e*7+2],st=E[e*7+4],ct=E[e*7+5];if(c>8||ct<2)continue;const p=[];let gan=false;for(let k=0;k<ct;k++){const x=P[(st+k)*4],y=P[(st+k)*4+1];if(trong(x,y))gan=true;p.push(f1(x),f1(y))}if(gan)duong.push({a:E[e*7],b:E[e*7+1],c,f:E[e*7+3],w:Math.round(RW(e)*10)/10,t:g.names[E[e*7+6]]||'',p})}
+// điểm đón/trả: hút vào mép phải đường gần nhất
+const hut=(ten,x,y,ten2)=>{let m=null;for(const d of duong)if(d.c<7&&(!ten2||d.t===ten2))for(let i=0;i+3<d.p.length;i+=2){const ax=d.p[i],ay=d.p[i+1],vx=d.p[i+2]-ax,vy=d.p[i+3]-ay,l=Math.hypot(vx,vy)||1,t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(l*l))),X=ax+vx*t,Y=ay+vy*t,q=Math.hypot(X-x,Y-y);if(!m||q<m.q){const o=d.w/2+1.1,s=(x-X)*vy-(y-Y)*vx>0?1:-1;m={q,x:f1(X),y:f1(Y),hx:f1(X+vy/l*o*s),hy:f1(Y-vx/l*o*s)}}}if(m.q>60||!trong(m.x,m.y,CHOI))throw Error('Điểm lệch đường: '+ten+' '+m.q);return{ten,x:m.x,y:m.y,hx:m.hx,hy:m.hy}};
+{const t={};for(const d of duong)if(d.t)for(let i=0;i<d.p.length;i+=2)if(trong(d.p[i],d.p[i+1],CHOI))(t[d.t]??=[]).push(Math.round(d.p[i])+','+Math.round(d.p[i+1]));if(process.env.DS)for(const k in t)console.log(k,t[k].filter((x,i)=>i%Math.ceil(t[k].length/8)===0).join(' '))}
+const diem=[hut('Cổng chợ Mỹ Tho',905,235,'Trưng Trắc'),hut('Chân Cầu Quay',884,97),hut('Bờ kênh Trưng Trắc',905,330,'Trưng Trắc'),hut('Đường Nguyễn Huệ',800,280,'Nguyễn Huệ'),hut('Đường Lê Lợi',744,300,'Lê Lợi'),hut('Bên kia Cầu Quay',1010,90),hut('Đường Đinh Bộ Lĩnh',1120,90,'Đinh Bộ Lĩnh'),hut('Đường Phan Thanh Giản',1000,290,'Phan Thanh Giản'),hut('Đường Trịnh Hoài Đức',1076,140,'Trịnh Hoài Đức'),hut('Đường Thủ Khoa Huân',800,102,'Thủ Khoa Huân')];
+const gon=a=>a.flat().map(f1);
+fs.writeFileSync('unity/Assets/DuLieu/khu.json',JSON.stringify({va:gon(va),than:gon(thanh.filter(t=>trong(t[0],t[1],CHOI))),diem,duong,choi:CHOI,do:gon(pho.do)}));
+fs.mkdirSync('public/game',{recursive:true});
+fs.writeFileSync('public/game/khu.json',JSON.stringify({choi:CHOI,diem:diem.map(({ten,x,y})=>({ten,x,y})),duong:duong.map(({a,b,w,p,t,c,f})=>({a,b,w,p:p.map(v=>Math.round(v*10)/10),t,c,f})),nuoc:nuoc.map(p=>p[0]).filter(r=>r.some(q=>trong(...q))).map(r=>r.filter((q,i)=>trong(q[0],q[1],[XEM[0]-900,XEM[1]+900,XEM[2]-900,XEM[3]+900])).flat().map(Math.round))}));
+// ---- ghi tệp khối
+export function ghi(tep,ds){const b=[],i32=n=>{const q=Buffer.alloc(4);q.writeInt32LE(n);b.push(q)};i32(ds.length);for(const m of ds){const t=Buffer.from(m.ten);i32(t.length);b.push(t);i32(m.v.length);i32(m.i.length);b.push(Buffer.from(new Float32Array(m.v.flat()).buffer),Buffer.from(new Int32Array(m.i).buffer))}fs.writeFileSync(tep,Buffer.concat(b))}
+ghi('unity/Assets/DuLieu/khu.bytes',ra);
+const tk={};for(const m of ra){const k=m.ten.replace(/_-?\d+_-?\d+$/,'');(tk[k]??=[0,0])[0]++;tk[k][1]+=m.i.length/3}
+console.log(tk,'nhà va chạm',soNha,'đoạn',va.length,'đường',duong.length,'cây',thanh.length);console.log(diem.map(d=>[d.ten,d.x,d.y].join(' ')).join('\n'));
+fs.rmSync(tmp,{recursive:true});process.exit(0);

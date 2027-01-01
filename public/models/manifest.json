@@ -1,6 +1,6 @@
 {
-  "version": 3,
-  "note": "3 verified sculptural Meshy low-poly GLB landmarks (vinhTrang facade, diLac, thuKhoaHuan); architectural landmarks with strict straight geometry (Nha Tho Chanh Toa, Vincom Plaza, Niet Ban, THPT Nguyen Dinh Chieu, Cho My Tho, Cau Quay, Nha Bach Cong Tu, Bao Tang, Cang Du Thuyen, Quang Truong Hung Vuong, etc.) use precision satellite-accurate 3D geometry.",
+  "version": 4,
+  "note": "choMyTho dựng bằng Blender (tools/blender/cho_my_tho.py). 3 verified sculptural Meshy low-poly GLB landmarks (vinhTrang facade, diLac, thuKhoaHuan); architectural landmarks with strict straight geometry (Nha Tho Chanh Toa, Vincom Plaza, Niet Ban, THPT Nguyen Dinh Chieu, Cho My Tho, Cau Quay, Nha Bach Cong Tu, Bao Tang, Cang Du Thuyen, Quang Truong Hung Vuong, etc.) use precision satellite-accurate 3D geometry.",
   "models": {
     "thuKhoaHuan": {
       "url": "/models/thuKhoaHuan.glb",
@@ -31,6 +31,17 @@
       "rotZ": -1.651,
       "scale": [25.6, 16.8, 22.0],
       "lodDist": 1500
+    },
+    "choMyTho": {
+      "url": "/models/choMyTho.glb",
+      "mode": "replace",
+      "x": 869.0,
+      "y": 253.0,
+      "z": 0.0,
+      "rotZ": -0.06,
+      "scale": [1, 1, 1],
+      "rad": 48,
+      "lodDist": 1400
     }
   }
 }

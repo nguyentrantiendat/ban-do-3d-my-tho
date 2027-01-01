@@ -176,7 +176,7 @@ export async function createOpen(el,cb,view,layers,min){
   const wake=async()=>{try{const{createLife}=await import('./life.js');life=await createLife(map,'acc','mask',{calm,quality:L.quality||'auto',move:L.move!==false,onRoads:o=>{if(paved!==o){paved=o;show()}},onBuildings:o=>{if(own!==o){own=o;show()}},onReady:()=>cb.ready?.()});life.sun(P);life.places(data.features);life.set({on:L.life!==false,b3d:L.b3d,places:L.places})}catch(e){console.warn('life',e)}};
   map.loaded()?wake():map.once('idle',wake);setTimeout(()=>life||map.loaded()||wake(),6000);
   return{kind:'open',map,get life(){return life},
-    ride(p,f){stop();if(!life?.ride.ready()||!life.ride.start(p[0],p[1],f))return false;riding=true;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].disable();return true},
+    ride(p,f){stop();if(!life?.ride.ready()||!life.ride.start(p[0],p[1],f))return false;map.setPadding({left:0,right:0,top:0,bottom:0});riding=true;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].disable();return true},
     endRide(){if(!riding)return;const r=life.ride.stop();riding=false;show();for(const h of['scrollZoom','dragPan','dragRotate','doubleClickZoom','touchZoomRotate','keyboard'])map[h].enable();map.jumpTo({center:[r.lng,r.lat],zoom:19.4,pitch:74,bearing:r.bearing,elevation:0});map.setMaxZoom(19.5);map.flyTo({center:[r.lng,r.lat],zoom:16.6,pitch:62,duration:calm?0:1800})},
     setSun(m){P=palette(m);paint();life?.sun(P)},
     getView:()=>{const c=map.getCenter();return{lng:c.lng,lat:c.lat,zoom:map.getZoom(),pitch:map.getPitch(),bearing:map.getBearing()}},

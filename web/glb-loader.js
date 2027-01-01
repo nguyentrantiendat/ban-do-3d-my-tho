@@ -23,7 +23,7 @@ export function createGlbManager(scene, onSwap) {
       if (!data?.models) return;
       for (const [id, cfg] of Object.entries(data.models)) {
         if (!cfg?.url) continue;
-        entries.set(id, { id, ...cfg, lodDist: cfg.lodDist || 1400, st: 0, obj: null, rad: Math.max(...(Array.isArray(cfg.scale) ? cfg.scale : [cfg.scale || 20])) * 0.75 + 12 });
+        entries.set(id, { id, ...cfg, lodDist: cfg.lodDist || 1400, st: 0, obj: null, rad: cfg.rad || Math.max(...(Array.isArray(cfg.scale) ? cfg.scale : [cfg.scale || 20])) * 0.75 + 12 });
       }
       ready = entries.size > 0;
       if (lastU) syncSun(lastU);
