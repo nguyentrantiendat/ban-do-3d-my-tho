@@ -51,3 +51,5 @@ Super Admin là email trong biến `SUPER_ADMIN` của `wrangler.jsonc`. Đăng 
 - `tools/unity/pho_that.mjs`: bề rộng đường, lề và vật liệu từng phố, ước lượng bằng mắt từ Street View (2019–2025). Bước xuất ghi ra `public/data/pho_that.json` để bản đồ chính dùng chung. Lề cao 15 cm là ước lượng (`tools/unity/via_he.mjs`).
 - Ảnh vân bề mặt của game (`unity/Assets/Anh`, `Sinh`, `DuLieu`) không nằm trong kho mã, nên máy khác chưa dựng lại được game nếu thiếu các thư mục này.
 - Chợ Mỹ Tho: `tools/blender/cho_my_tho.py`, xuất ra `public/models/`.
+- Nhà thờ Chánh tòa, nhà Bạch Công Tử, Cầu Quay, THPT Nguyễn Đình Chiểu, Bảo tàng: `tools/blender/{nha_tho,bach_cong_tu,cau_quay,truong_ndc,bao_tang}.py`, dùng chung `thu_vien.py`. Chạy bằng `Blender -b -P <tệp>`; thêm `XEM_THU=<tiền tố>` để xuất ảnh xem thử.
+- Vị trí và góc đo từ ảnh vệ tinh, chi tiết mặt tiền theo Street View và mục Ảnh trên Google Maps. Chiều cao, mặt sau và mặt bên không có ảnh là ước lượng.

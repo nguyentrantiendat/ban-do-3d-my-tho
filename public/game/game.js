@@ -37,11 +37,11 @@ window.tuUnity=j=>{const s=tt=JSON.parse(j);window.trangThai=s;s.lo=lo;
   if(s.ev==='san'){ghiKy();man('dau');return}
   ghi('tien',tien(s.tien));ghi('duong',s.duong);ghi('toc',String(Math.round(s.v)));ghi('chuyen',s.tudo?'Chạy thong thả':`Chuyến ${Math.min(5,s.chuyen+1)}/5`);
   const gi=Math.ceil(s.gio);ghi('gio',s.tudo?'':`${gi/60|0}:${String(gi%60).padStart(2,'0')}`);$('gio').classList.toggle('gap',!s.tudo&&gi<=10);
-  ve(s);ghi('viec',s.pha===1?`Đón khách ở ${s.ten}`:s.pha===2?`Chở khách tới ${s.ten}`:'');if(s.pha===1||s.pha===2){const d=daiLo(s.x,s.y),gan=Math.hypot(s.mx-s.x,s.my-s.y);ghi('xa',gan<7?'Dừng xe lại':`còn ${Math.max(5,Math.round(d/5)*5)} m`)}else ghi('xa','');deu(s);
+  ve(s);ghi('viec',s.pha===1?`Đón khách ở ${s.ten}`:s.pha===2?`Chở khách tới ${s.ten}`:'');if(s.pha===1||s.pha===2){const d=daiLo(s.x,s.y),gan=Math.hypot(s.mx-s.x,s.my-s.y);ghi('xa',gan<7?'Tới rồi, chạy vào cột sáng':`còn ${Math.max(5,Math.round(d/5)*5)} m`)}else ghi('xa','');deu(s);
   if(s.ev){am[s.ev]?.();lanTim=0}
   if(s.ev==='don')bao(`Khách lên xe. Tới ${s.ten} nhé!`);if(s.ev==='tra')bao('Tới nơi! Nhận tiền xe.');if(s.ev==='va'&&!s.tudo)bao('Va quệt, mất 2 giây');if(s.ev==='goc')$('goc').lastChild.textContent=s.mot?'Góc thứ ba':'Góc thứ nhất';
   if(s.ev==='thang'||s.ev==='thua'){chay=false;deu(s);const ok=s.ev==='thang',du=Math.round(s.gio);$('het-ten').textContent=ok?'Xong ca!':'Hết giờ';const sao=ok?s.sao:0;$('sao').innerHTML=[1,2,3].map(i=>`<svg viewBox="0 0 24 24" class="${i<=sao?'co':''}"><path d="M12 2l3 6.6 7.2.8-5.4 4.8 1.5 7.1L12 17.7l-6.3 3.6 1.5-7.1L1.800 9.400 9 8.600z"/></svg>`).join('');$('sao').setAttribute('aria-label',sao+' sao');
-    let m=`Bạn kiếm được ${tien(s.tien)} sau ${s.chuyen} chuyến, va quệt ${s.va} lần.`;if(ok){m+=` Còn dư ${du} giây.`;if(!ky.tien||sao>ky.sao||sao===ky.sao&&du>ky.gio){ky={tien:s.tien,sao,gio:du};localStorage.setItem('xe-om',JSON.stringify(ky));m+=' Kỷ lục mới!'}}else m+=' Dừng hẳn trong cột sáng để đón và trả khách nhanh hơn.';$('het-chu').textContent=m;setTimeout(()=>man('het'),900)}};
+    let m=`Bạn kiếm được ${tien(s.tien)} sau ${s.chuyen} chuyến, va quệt ${s.va} lần.`;if(ok){m+=` Còn dư ${du} giây.`;if(!ky.tien||sao>ky.sao||sao===ky.sao&&du>ky.gio){ky={tien:s.tien,sao,gio:du};localStorage.setItem('xe-om',JSON.stringify(ky));m+=' Kỷ lục mới!'}}else m+=' Chạy thẳng vào cột sáng, xe tự chậm lại để đón và trả khách.';$('het-chu').textContent=m;setTimeout(()=>man('het'),900)}};
 
 // ---- điều khiển
 const giu=new Set,nut=()=>gui(`nut:${(giu.has('w')?1:0)-(giu.has('s')?1:0)},${(giu.has('d')?1:0)-(giu.has('a')?1:0)},0`);

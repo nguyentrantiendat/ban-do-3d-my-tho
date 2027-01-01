@@ -5,3 +5,4 @@ node_modules/
 public/js/
 worker-configuration.d.ts
 apps-script/Secret.js
+__pycache__/

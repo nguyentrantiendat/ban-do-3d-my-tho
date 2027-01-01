@@ -51,7 +51,7 @@ nha.xong();
 const vat=lo('vat'),cay=lo('cay');
 const dat=(l,geo,x,y,z,a,s=1)=>{const p=geo.attributes.position.array,c=geo.attributes.aCol.array,u=geo.attributes.aUv.array,nn=geo.attributes.aN.array,C=Math.cos(a),S=Math.sin(a);
   for(let i=0;i<p.length/3;i+=3){const t=[0,1,2].map(k=>{const j=i+k,X=p[j*3]*s,Y=p[j*3+1]*s,nx=nn[j*3],ny=nn[j*3+1];return[x+X*C-Y*S,y+X*S+Y*C,z+p[j*3+2]*s,u[j*2],u[j*2+1],c[j*4+3],0,nx*C-ny*S,ny*C+nx*S,nn[j*3+2],0,c[j*4],c[j*4+1],c[j*4+2],1]});l.them(t,t)}};
-for(const[ten,f,x,y,a]of LANDMARKS)if(ten!=='choMyTho'&&trong(x,y)){const o=f();if(ten==='cauQuay'){const p=o.attributes.position.array;for(let i=0;i<p.length;i+=9)if(Math.abs(p[i])>32.3)for(let j=0;j<9;j++)p[i+j]=0}dat(vat,o,x,y,ten==='cauQuay'?-HA:0,a)}
+for(const[ten,f,x,y,a]of LANDMARKS)if(ten!=='choMyTho'&&ten!=='cauQuay'&&trong(x,y)){const o=f();if(ten==='cauQuay'){const p=o.attributes.position.array;for(let i=0;i<p.length;i+=9)if(Math.abs(p[i])>32.3)for(let j=0;j<9;j++)p[i+j]=0}dat(vat,o,x,y,ten==='cauQuay'?-HA:0,a)}
 {const k=M.kit();for(const q of g.rail)rail(k,q);fences(k,g.fen);dat(vat,k.done(),0,0,0,0)}
 {const den=M.lamp();for(let i=0;i<g.lamps.length;i+=4){const[u,v]=uv(g.lamps[i],g.lamps[i+1]);if(Math.abs(u)<50&&Math.abs(v)<7.5)continue;dat(vat,den,g.lamps[i],g.lamps[i+1],0,g.lamps[i+3])}}
 {const k=M.kit(),w=[.95,.95,.93],q=g.sig;for(let i=0;i<q.length;i+=7){const a=q[i+2],c=Math.cos(a),s=Math.sin(a),hw=q[i+4]/2,o=q[i+6],bx=q[i]+s*o,by=q[i+1]-c*o,p=(u,v)=>[bx+c*u-s*v,by+s*u+c*v,.055];for(let v=-hw+.35;v<hw-.55;v+=1)k.quad(p(-3.5,v),p(-.55,v),p(-.55,v+.52),p(-3.5,v+.52),w)}dat(vat,k.done(),0,0,0,0)}

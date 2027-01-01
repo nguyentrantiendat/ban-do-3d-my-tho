@@ -27,10 +27,13 @@ public static class Dung{
     var chat=new Dictionary<string,Material>{{"nha",mNha},{"vat",mVat},{"cay",mVat},{"day",mVat},{"duong",Chat("Duong","DUONG")},{"viahe",Chat("Viahe","VIAHE")},{"dat",Chat("Dat","DAT")},{"nuoc",Chat("Nuoc","NUOC")},{"bien",Chat("Bien","MAU")}};chat["bien"].SetTexture("_Anh",Anh("bien_hieu",1024));chat["bien"].SetColor("_Mau",new Color(1,1,1,.6f));
     foreach(var(ten,m)in M){string k=ten.Split('_')[0];if(chat.TryGetValue(k,out var c)){var g=Vat(ten,m,c,pho,k is "nha" or "vat" or "cay");g.isStatic=true;}}
     Material Mau(string t,float nham,int co=512){var m=Chat(t,"MAU");m.SetTexture("_Anh",Anh(t,co));m.SetColor("_Mau",new Color(1,1,1,nham));return m;}
-    Vat("choMyTho",M["choMyTho"],Mau("choMyTho",.8f,2048),pho).isStatic=true;
+    Vat("choMyTho",M["choMyTho"],Mau("choMyTho",.8f,2048),pho).isStatic=true;Vat("cauQuay",M["cauQuay"],Mau("cauQuay",.7f,1024),pho).isStatic=true;
     var mn=new Dictionary<string,Material>();foreach(var t in new[]{"trai-hoodie","co-bui-toc","co-california","trai-mu-len"})mn[t]=Mau(t,.82f);foreach(var t in new[]{"click","vision","sh","corolla","hrv","tai-ngan"})mn[t]=Mau(t,.42f);
     var ghe=new Dictionary<string,float>{{"click",.854f},{"vision",.826f},{"sh",.867f}};
     GameObject Xe(string b,string n,Transform cha,out Transform than,out GameObject ng){var g=new GameObject(b);g.transform.SetParent(cha,false);than=new GameObject("than").transform;than.SetParent(g.transform,false);Vat(b,M[b],mn[b],than);ng=Vat(n,M[n+"_lai"],mn[n],than);ng.transform.localPosition=new(-.24f,ghe[b],0);return g;}
+    // xe điện xanh ngọc: cùng khối và ảnh, chỉ đổi màu sơn và đồng phục trong shader
+    Material Xanh(string t,float loai){var m=new Material(mn[t]){name=t+"_xanh"};m.SetFloat("_Xanh",loai);AssetDatabase.CreateAsset(m,S+t+"_xanh.mat");return m;}
+    mn["click+x"]=Xanh("click",1);mn["hrv+x"]=Xanh("hrv",1);mn["trai-hoodie+x"]=Xanh("trai-hoodie",2);
     // xe máy dựng lề, xa quá thì ẩn
     var kd=JsonUtility.FromJson<XeDo>(File.ReadAllText("Assets/DuLieu/khu.json"));string[] lx={"click","vision","sh"};for(int i=0;i+4<kd.@do.Length;i+=5){string b=lx[(int)kd.@do[i+3]];var g=Vat("do",M[b],mn[b],pho);g.transform.SetPositionAndRotation(new Vector3(kd.@do[i],.04f+kd.@do[i+4],kd.@do[i+1]),KhuPho.Q(kd.@do[i+2])*Quaternion.Euler(7,0,0));var lg=g.AddComponent<LODGroup>();lg.SetLODs(new[]{new LOD(.022f,new Renderer[]{g.GetComponent<Renderer>()})});lg.RecalculateBounds();}
     // người chơi
@@ -43,7 +46,8 @@ public static class Dung{
     // xe khác, người đi bộ
     var mau=new GameObject("Mau").transform;var gt=new GameObject("GiaoThong").AddComponent<GiaoThong>();gt.moiNguoi=BUOC;
     gt.mauXe=new[]{("vision","co-bui-toc"),("sh","trai-mu-len"),("click","co-california")}.Select(a=>{var g=Xe(a.Item1,a.Item2,mau,out _,out _);g.SetActive(false);return g;}).ToArray();
-    gt.mauOto=new[]{"corolla","hrv","tai-ngan"}.Select(a=>{var g=Vat(a,M[a],mn[a],mau);g.SetActive(false);return g;}).ToArray();
+    {var g=Xe("click","trai-hoodie",mau,out _,out _);foreach(var r in g.GetComponentsInChildren<MeshRenderer>())r.sharedMaterial=mn[r.name+"+x"];g.SetActive(false);gt.mauXe=new[]{gt.mauXe[0],g,gt.mauXe[1],gt.mauXe[2]};}
+    gt.mauOto=new[]{"corolla","hrv","tai-ngan"}.Select(a=>{var g=Vat(a,M[a],mn[a],mau);g.SetActive(false);return g;}).ToArray();{var g=Vat("hrv",M["hrv"],mn["hrv+x"],mau);g.SetActive(false);gt.mauOto=new[]{g,gt.mauOto[0],gt.mauOto[2]};}
     gt.buoc=BO.SelectMany(b=>Enumerable.Range(0,BUOC).Select(i=>M[b+"_di"+i])).ToArray();gt.nguoiBo=Enumerable.Range(0,6).Select(i=>Vat("bo"+i,M[BO[i%2]+"_di0"],mn[BO[i%2]],mau).transform).ToArray();
     // cột sáng
     var cm=new Mesh{name="cot"};{var v=new List<Vector3>();var t=new List<int>();for(int i=0;i<=32;i++){float a=i/32f*6.28319f;v.Add(new(Mathf.Cos(a),0,Mathf.Sin(a)));v.Add(new(Mathf.Cos(a),1,Mathf.Sin(a)));if(i<32){int j=i*2;t.AddRange(new[]{j,j+1,j+2,j+1,j+3,j+2});}}cm.SetVertices(v);cm.SetTriangles(t,0);cm.RecalculateBounds();AssetDatabase.AddObjectToAsset(cm,S+"Khoi.asset");}

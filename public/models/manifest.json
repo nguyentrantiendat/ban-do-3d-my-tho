@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "note": "choMyTho dựng bằng Blender (tools/blender/cho_my_tho.py). 3 verified sculptural Meshy low-poly GLB landmarks (vinhTrang facade, diLac, thuKhoaHuan); architectural landmarks with strict straight geometry (Nha Tho Chanh Toa, Vincom Plaza, Niet Ban, THPT Nguyen Dinh Chieu, Cho My Tho, Cau Quay, Nha Bach Cong Tu, Bao Tang, Cang Du Thuyen, Quang Truong Hung Vuong, etc.) use precision satellite-accurate 3D geometry.",
+  "version": 5,
+  "note": "Dựng bằng Blender theo ảnh thật và ảnh vệ tinh (tools/blender): choMyTho, nhaTho, nhaBachCongTu, cauQuay, thptNguyenDinhChieu, baoTangTienGiang. vinhTrang, diLac, thuKhoaHuan là mô hình Meshy. rotZ = góc mặt trước như LANDMARKS.",
   "models": {
     "thuKhoaHuan": {
       "url": "/models/thuKhoaHuan.glb",
@@ -41,7 +41,68 @@
       "rotZ": -0.06,
       "scale": [1, 1, 1],
       "rad": 48,
-      "lodDist": 1400
+      "lodDist": 1400,
+      "srgb": true
+    },
+    "nhaTho": {
+      "url": "/models/nhaTho.glb",
+      "mode": "replace",
+      "x": 544.5,
+      "y": 718,
+      "z": 0.0,
+      "rotZ": 3.077,
+      "scale": [1, 1, 1],
+      "rad": 45,
+      "lodDist": 1400,
+      "srgb": true
+    },
+    "nhaBachCongTu": {
+      "url": "/models/nhaBachCongTu.glb",
+      "mode": "replace",
+      "x": 1303.2,
+      "y": 82.1,
+      "z": 0.0,
+      "rotZ": -1.876,
+      "scale": [1, 1, 1],
+      "rad": 30,
+      "lodDist": 1400,
+      "srgb": true
+    },
+    "cauQuay": {
+      "url": "/models/cauQuay.glb",
+      "mode": "replace",
+      "x": 942.5,
+      "y": 93.5,
+      "z": 0.0,
+      "rotZ": -0.08,
+      "scale": [1, 1, 1],
+      "rad": 58,
+      "lodDist": 1400,
+      "srgb": true
+    },
+    "thptNguyenDinhChieu": {
+      "url": "/models/thptNguyenDinhChieu.glb",
+      "mode": "replace",
+      "x": 576,
+      "y": 438,
+      "z": 0.0,
+      "rotZ": 3.08,
+      "scale": [1, 1, 1],
+      "rad": 115,
+      "lodDist": 1400,
+      "srgb": true
+    },
+    "baoTangTienGiang": {
+      "url": "/models/baoTangTienGiang.glb",
+      "mode": "replace",
+      "x": 654,
+      "y": 882,
+      "z": 0.0,
+      "rotZ": 0,
+      "scale": [1, 1, 1],
+      "rad": 62,
+      "lodDist": 1400,
+      "srgb": true
     }
   }
 }

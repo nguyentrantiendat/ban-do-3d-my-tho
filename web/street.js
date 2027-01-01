@@ -11,7 +11,7 @@ const PEOPLE=Object.keys(NGUOI),PETS=Object.keys(THU);
 // Nướng 12 khung hình (giảm một nửa so với 25 -> nướng nhanh gấp đôi, giảm 50% VRAM, vẫn mượt nhờ nội suy GPU)
 const DI=6,VAY=3,F_VAY=DI,F_DUNG=DI+VAY,F_NGOI=F_DUNG+1,F_LAI=F_DUNG+2,FRAMES=F_DUNG+3,TW=2048;
 
-const V=`attribute vec4 iA,iB,iC;varying vec3 vW,vN,vC;varying vec2 vUv;
+const V=`attribute vec4 iA,iB,iC;varying vec3 vW,vN,vC;varying vec2 vUv;varying float vX;
 #ifdef PERSON
 attribute float aId;uniform sampler2D uVat;uniform float uIds;
 vec3 vat(float f,float o){int i=int(aId+.5)+int(f+.5)*int(uIds)*2+int(o)*int(uIds);return texelFetch(uVat,ivec2(i%${TW},i/${TW}),0).xyz;}
@@ -20,17 +20,18 @@ attribute vec3 aCol;
 #endif
 void main(){
 #ifdef PERSON
- vec3 p=mix(vat(iB.y,0.),vat(iB.z,0.),iB.w),n=mix(vat(iB.y,1.),vat(iB.z,1.),iB.w);vC=vec3(1.);
+ vec3 p=mix(vat(iB.y,0.),vat(iB.z,0.),iB.w),n=mix(vat(iB.y,1.),vat(iB.z,1.),iB.w);vC=vec3(1.);vX=vat(${F_DUNG}.,0.).z;
 #else
- vec3 p=position,n=normal;vC=aCol;
+ vec3 p=position,n=normal;vC=aCol;vX=0.;
 #endif
  p.x+=iC.x;p.z+=iC.y;p.y+=iC.z*p.z;p*=iB.x*iC.w;
  float c=cos(iA.w),s=sin(iA.w);mat2 r=mat2(c,s,-s,c);p.xy=r*p.xy;n.xy=r*n.xy;
  vN=n;vUv=uv;vW=p+iA.xyz;gl_Position=projectionMatrix*vec4(vW,1.);
 }`;
 // Không đặt discard trong fragment shader để giữ nguyên Early-Z; dùng uniform uRough để dùng chung ĐÚNG 2 chương trình WebGL (không biên dịch lại 16 shader!)
-const F=`uniform sampler2D uMap;uniform float uRough;varying vec3 vW,vN,vC;varying vec2 vUv;
-void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;vec3 o=tone(litPBR(c,normalize(vN),vW,uRough,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
+const F=`uniform sampler2D uMap;uniform float uRough,uXanh;varying vec3 vW,vN,vC;varying vec2 vUv;varying float vX;
+// uXanh: 1 sơn thân xe, 2 áo và nón tài xế, màu xanh ngọc của hãng xe điện
+void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;if(uXanh>.5){float l=dot(c,vec3(.3,.59,.11)),k=uXanh<1.5?smoothstep(.3,.55,l):max(smoothstep(.86,.9,vX)*(1.-smoothstep(1.40,1.43,vX)),smoothstep(1.60,1.63,vX));c=mix(c,vec3(.0,.72,.69)*(.72+.34*l),k);}vec3 o=tone(litPBR(c,normalize(vN),vW,uRough,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 
 function weld(pos){const m=new Map,id=new Float32Array(pos.count),rep=[];for(let i=0;i<pos.count;i++){const k=`${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;let j=m.get(k);if(j===undefined){j=rep.length;m.set(k,j);rep.push(i)}id[i]=j}return{id,rep}}
 function normals(P,I,id,n){const N=new Float32Array(n*3);for(let t=0;t<I.length;t+=3){const a=id[I[t]]*3,b=id[I[t+1]]*3,c=id[I[t+2]]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const k of[a,b,c]){N[k]+=x;N[k+1]+=y;N[k+2]+=z}}
@@ -38,12 +39,12 @@ function normals(P,I,id,n){const N=new Float32Array(n*3);for(let t=0;t<I.length;
 
 export function createStreet(scene,vHead,fHead,uniforms,small,blank,redraw,compileObj){
   const loader=new GLTFLoader,sets=new Map,wait=[];let busy=false,q=2,people=0,bikes=0,rP=95,rB=95,nextAt=0,active=false;
-  const cap=()=>q>1?[42,28]:q?[18,12]:[0,0];
+  let son=0;const cap=()=>q>1?[42,28]:q?[18,12]:[0,0];
 
   function make(geo,defs,uni,rough){
     const g=new InstancedBufferGeometry;g.index=geo.index;for(const k in geo.attributes)g.setAttribute(k,geo.attributes[k]);
     for(const k of['iA','iB','iC']){const a=new InstancedBufferAttribute(new Float32Array(64*4),4);a.setUsage(DynamicDrawUsage);g.setAttribute(k,a)}g.instanceCount=0;
-    const m=new Mesh(g,new ShaderMaterial({vertexShader:vHead+V,fragmentShader:fHead+F,uniforms:{...uniforms,...uni,uRough:{value:Number(rough)}},defines:defs,side:FrontSide}));m.frustumCulled=false;m.visible=false;
+    const m=new Mesh(g,new ShaderMaterial({vertexShader:vHead+V,fragmentShader:fHead+F,uniforms:{...uniforms,...uni,uRough:{value:Number(rough)},uXanh:{value:son}},defines:defs,side:FrontSide}));m.frustumCulled=false;m.visible=false;
     const s={m,g,n:0,ok:!compileObj,a:g.attributes.iA.array,b:g.attributes.iB.array,c:g.attributes.iC.array};
     if(compileObj)compileObj(m).then(()=>{s.ok=true;scene.add(m);redraw()},()=>{s.ok=true;scene.add(m)});
     else scene.add(m);
@@ -89,10 +90,11 @@ export function createStreet(scene,vHead,fHead,uniforms,small,blank,redraw,compi
     const now=performance.now();
     if(busy||!wait.length||paused||now<nextAt)return;
     busy=true;const k=wait.shift(),[kind,key]=k.split('/');
-    loader.load(`/models/pho/${k}.glb?v=${__V__}`,g=>{busy=false;nextAt=performance.now()+380;try{sets.set(k,kind==='nguoi'?person(g,key):solid(g,kind,key))}catch(e){console.warn('Mô hình phố:',k,e)}redraw()},undefined,()=>{busy=false})
+    loader.load(`/models/pho/${k.replace('+x','')}.glb?v=${__V__}`,g=>{busy=false;nextAt=performance.now()+380;son=k.endsWith('+x')?kind==='nguoi'?2:1:0;try{sets.set(k,kind==='nguoi'?person(g,key.replace('+x','')):solid(g,kind,key.replace('+x','')))}catch(e){console.warn('Mô hình phố:',k,e)}redraw()},undefined,()=>{busy=false})
   }
   const get=(k,first)=>{if(!sets.has(k)){sets.set(k,null);first?wait.unshift(k):wait.push(k)}else if(first&&wait.includes(k)){wait.splice(wait.indexOf(k),1);wait.unshift(k)}return sets.get(k)};
   const cam=uniforms.uCam.value,dist=(x,y,z)=>Math.hypot(x-cam.x,y-cam.y,z-cam.z);
+  const gan=(o,r)=>o.xanh?Math.max(45,r):r; // xe điện xanh ngọc luôn ưu tiên bản chi tiết
   const who=(r,kid)=>'nguoi/'+(kid?HOC:PEOPLE[r*(q>1?PEOPLE.length:4)|0]),fr=(r,k)=>(r*k)%1;
   const rider=(r,b,x,y,z,h,sc,ln,vis,back)=>{const s=get(r);if(!s)return false;put(s,x,y,z,h,sc,F_LAI,F_LAI,0,-.24-back,b.seat+s.sit,ln,vis);return true};
   const pet=(k,x,y,z,h,sc,ph,vis)=>{const s=get('thu/'+k);if(s)put(s,x,y,z+Math.abs(Math.sin(ph))*.05*sc,h,sc,0,0,0,0,0,0,vis);return!!s};
@@ -106,14 +108,14 @@ export function createStreet(scene,vHead,fHead,uniforms,small,blank,redraw,compi
       people=bikes=0;for(const s of sets.values())if(s)s.n=0;
       if(active)next(paused&&!isMe);
     },
-    person(o,sc,kid){if(!o.me&&(!active||dist(o.x,o.y,o.z)/sc>rP))return false;const r=o.mk??=Math.random(),s=get(o.me?'nguoi/trai-hoodie':who(r,kid),o.me);if(!s)return false;people++;
+    person(o,sc,kid){if(!o.me&&(!active||dist(o.x,o.y,o.z)/sc>gan(o,rP)))return false;const r=o.mk??=Math.random(),s=get(o.xanh?'nguoi/trai-hoodie+x':o.me?'nguoi/trai-hoodie':who(r,kid),o.me||o.xanh);if(!s)return false;people++;
       let a=F_DUNG,b=F_DUNG,m=0,up=0;if(o.pose===5){a=b=F_NGOI;up=.47+s.sit}else if(o.pose===2){const t=(uniforms.uT.value/5.4+o.ph)%1*VAY;a=t|0;m=t-a;b=F_VAY+(a+1)%VAY;a+=F_VAY}
       else if(!o.pose&&o.ph!==o.ph0){const t=((o.ph/6.2832)%1+1)%1*DI;a=t|0;m=t-a;b=(a+1)%DI}o.ph0=o.ph;
       put(s,o.x,o.y,o.z,o.h,sc,a,b,m,0,up,0,o.vis);
       if(!kid&&!o.me&&q>1&&fr(r,97)<.10&&o.pose!==5&&!o.onr)pet(PETS[fr(r,31)*PETS.length|0],o.x-Math.cos(o.h)*.95*sc,o.y-Math.sin(o.h)*.95*sc,o.z,o.h,sc,o.ph,o.vis);return true},
-    moto(o,sc,two){const me=o.me;if(!me&&(!active||dist(o.x,o.y,o.z)/sc>rB))return false;const r=o.mk??=Math.random(),b=get('xe/'+XE[r*(q>1?XE.length:2)|0],me),k=me?'nguoi/trai-hoodie':who(fr(r,57)),k2=who(fr(r,113));
+    moto(o,sc,two){const me=o.me;if(!me&&(!active||dist(o.x,o.y,o.z)/sc>gan(o,rB)))return false;const r=o.mk??=Math.random(),b=get(o.xanh?'xe/click+x':'xe/'+XE[r*(q>1?XE.length:2)|0],me||o.xanh),k=o.xanh?'nguoi/trai-hoodie+x':me?'nguoi/trai-hoodie':who(fr(r,57)),k2=who(fr(r,113));
       if(!b||!o.empty&&!get(k,me)||two&&!get(k2))return false;bikes++;const v=me?1:o.vis;put(b,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,o.ln,v);if(!o.empty)rider(k,b,o.x,o.y,o.z,o.h,sc,o.ln,v,0);if(two)rider(k2,b,o.x,o.y,o.z,o.h,sc,o.ln,v,.36);return true},
-    car(o,sc){const l=OTO[o.t];if(!l?.length||!active||dist(o.x,o.y,o.z)/sc>rB*1.3)return false;const s=get('oto/'+l[(o.mk??=Math.random())*l.length|0][0]);if(!s)return false;bikes++;put(s,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,0,o.vis);return true},
+    car(o,sc){const l=OTO[o.t];if(!l?.length||!active||dist(o.x,o.y,o.z)/sc>gan(o,rB*1.3))return false;const s=get(o.xanh?'oto/hrv+x':'oto/'+l[(o.mk??=Math.random())*l.length|0][0],o.xanh);if(!s)return false;bikes++;put(s,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,0,o.vis);return true},
     park(list,sc){if(!active||q<2)return;for(let i=0;i<list.length;i++){const p=list[i];if(!p.b||(p.x|0)%4||dist(p.x,p.y,0)/sc>rP)continue;pet(PETS[Math.abs(p.y|0)%PETS.length],p.x+Math.cos(p.a)*.9,p.y+Math.sin(p.a)*.9,0,p.a+1,sc,0,1)}},
     end(){for(const s of sets.values()){if(!s)continue;s.m.visible=s.ok&&s.n>0;s.g.instanceCount=s.n;if(s.n&&s.ok)for(const k of['iA','iB','iC']){const a=s.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,s.n*4);a.needsUpdate=true}}},
     info:()=>({nguoi:people,xe:bikes,taiXong:[...sets.values()].filter(Boolean).length,rP:Math.round(rP)})

@@ -1,5 +1,5 @@
 Shader "MyTho/Pho"{
-Properties{[NoScaleOffset]_Anh("Ảnh",2D)="white"{}[NoScaleOffset]_Mai("Mái",2D)="white"{}[NoScaleOffset]_Mat("Mặt đá",2D)="white"{}[NoScaleOffset]_La("Lá",2D)="white"{}[NoScaleOffset]_Dua("Dừa",2D)="white"{}[NoScaleOffset]_Vo("Vỏ",2D)="white"{}_Mau("Màu",Color)=(1,1,1,1)[KeywordEnum(Nha,Vat,Duong,Viahe,Mau,Dat,Nuoc)]_L("Loại",Float)=0}
+Properties{[NoScaleOffset]_Anh("Ảnh",2D)="white"{}[NoScaleOffset]_Mai("Mái",2D)="white"{}[NoScaleOffset]_Mat("Mặt đá",2D)="white"{}[NoScaleOffset]_La("Lá",2D)="white"{}[NoScaleOffset]_Dua("Dừa",2D)="white"{}[NoScaleOffset]_Vo("Vỏ",2D)="white"{}_Mau("Màu",Color)=(1,1,1,1)_Xanh("Xanh ngọc: 1 xe, 2 tài xế",Float)=0[KeywordEnum(Nha,Vat,Duong,Viahe,Mau,Dat,Nuoc)]_L("Loại",Float)=0}
 SubShader{Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry"}Cull Off
 Pass{Tags{"LightMode"="UniversalForward"}
 HLSLPROGRAM
@@ -52,6 +52,7 @@ c=lerp(c,dot(c,float3(.3,.59,.11))*float3(1.05,1,.93),.34)*(.9+.12*ns(float2(p.x
  c*=.78+.3*big;c*=1-.22*smoothstep(.5,.8,ns(p*1.1+3));}rough=.84;}
 #elif defined(_L_MAU)
  n=normalize(i.n.xzy);if(dot(n,_WorldSpaceCameraPos.xzy-W)<0)n=-n;c=SAMPLE_TEXTURE2D(_Anh,sampler_Anh,i.u.xy).rgb*_Mau.rgb;rough=_Mau.a;
+ if(_Xanh>.5){float l=dot(c,float3(.3,.59,.11)),y=mul(unity_WorldToObject,float4(i.w,1)).y,k=_Xanh<1.5?smoothstep(.3,.55,l):max(smoothstep(.02,.05,y)*(1-smoothstep(.50,.53,y)),smoothstep(.68,.71,y));c=lerp(c,float3(0,.72,.69)*(.72+.34*l),k);}
 #elif defined(_L_DAT)
  n=float3(0,0,1);{float a=ns(p*.045),b=ns(p*.35),g=h2(floor(p*22));float3 xm=lerp(float3(.49,.48,.45),float3(.565,.555,.52),b),co=lerp(float3(.38,.44,.28),float3(.47,.51,.35),b);c=lerp(xm,co,smoothstep(.9,.97,a)*.6)*(1+(g-.5)*.12*(1-smoothstep(15,60,D)));rough=.92;}
 #else

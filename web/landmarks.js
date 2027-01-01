@@ -459,6 +459,12 @@ function nhaTho(){
   g.cupola(tx,ty,24.1,2.25,3.4,8,TR);
   g.cross(tx,ty,27.85,2.45,TR);
 
+  return g.done();
+}
+
+// Khuôn viên nhà thờ, vẽ kèm mô hình Blender public/models/nhaTho.glb
+function nhaThoSan(){
+  const g=tools(),YEL='#efe1ba',TR='#fbf8ef',ROOF='#c2aba0';
   // ---- 3 công trình sân khuôn viên Nhà thờ Chánh tòa (theo ảnh thực tế!)
   // (a) Hang đá Đức Mẹ đá vôi xám xanh góc Tây-Nam (Hùng Vương × Nguyễn Trãi)
   const gx=21.0,gy=14.6;
@@ -1114,13 +1120,15 @@ function nhaBiaGiengNuoc(){
 }
 
 // Hàng rào và cổng (tối ưu số đỉnh nhẹ hơn 80% nhưng giữ nguyên dáng cột + thanh chắn sắt/tường gạch, dựng theo ô gần camera)
+// nơi mô hình Blender đã có hàng rào riêng [x0,y0,x1,y1]: nhà thờ, trường Nguyễn Đình Chiểu
+const RAO_RIENG=[[500,690,524,742],[490,380,514,510]];
 export function fences(k,d){
   const ST=[['#c9957d','#bfa08c','#3b8bc4',1.9,.16],['#e8dfc9','#ddd6c2','#f5f2ea',1.8,.13],['#e2d1ae','#e0d4b7','#f2ecdc',1.7,.5],['#deba68','#e6c780','#b3563a',1.7,0]].map(([a,b,c,h,w])=>[hex(a),hex(b),hex(c),h,w,a,b,c]);
   for(const[t,...q]of d.f||[]){
     const[P,B,C,h]=ST[t];
     for(let i=0;i+3<q.length;i+=2){
       const x=q[i]/10,y=q[i+1]/10,X=q[i+2]/10-x,Y=q[i+3]/10-y,l=Math.hypot(X,Y);
-      if(l<.4)continue;
+      if(l<.4||RAO_RIENG.some(r=>x+X/2>r[0]&&y+Y/2>r[1]&&x+X/2<r[2]&&y+Y/2<r[3]))continue;
       const u=X/l,v=Y/l,at=(s,z,o=0)=>[x+u*s-v*o,y+v*s+u*o,z],wall=(a,b,z0,z1,c)=>k.quad(at(a,z0),at(b,z0),at(b,z1),at(a,z1),c);
       const n=Math.max(1,Math.round(l/4.8)),st=l/n,base=t===3?h:t===2?.75:.5;
       for(const o of[-.09,.09])k.quad(at(0,0,o),at(l,0,o),at(l,base,o),at(0,base,o),B);
@@ -1189,6 +1197,7 @@ export const LANDMARKS=[
   ['vinhTrangRear',vinhTrangRear,1486,871,-1.651,98],
   ['vinhTrang',vinhTrang,1486,871,-1.651,98],
   ['nhaTho',nhaTho,544.5,718.0,3.077,68],
+  ['nhaThoSan',nhaThoSan,544.5,718.0,3.077,68],
   ['toaGiamMuc',toaGiamMuc,554.0,775.0,3.077,62],
   ['caoDai_big',()=>caoDai(54,12.5,20),1283.5,990,2.115,64],
   ['caoDai_small',()=>caoDai(32,13,14),-215,117,1.39,48],
@@ -1199,7 +1208,7 @@ export const LANDMARKS=[
   ['thptNguyenDinhChieu',thptNguyenDinhChieu,576.0,438.0,3.08,118],
   ['choMyTho',choMyTho,869.0,253.0,-.06,62],
   ['cauQuay',cauQuay,942.5,93.5,-.08,58],
-  ['nhaBachCongTu',nhaBachCongTu,1302.7,82.7,-1.20,42],
+  ['nhaBachCongTu',nhaBachCongTu,1303.2,82.1,-1.876,42],
   ['baoTangTienGiang',baoTangTienGiang,654.0,882.0,0,78],
   ['cangDuThuyen',cangDuThuyen,18.2,-342.0,-1.52,82],
   ['benTauDuLich',benTauDuLich,408.0,-296.0,-1.58,76],

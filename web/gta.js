@@ -5,11 +5,11 @@ import {CylinderGeometry,Mesh} from 'three';
 //   r nửa bề ngang (m) · hl tâm vòng va chạm đầu và đuôi (m) · m khối lượng (tấn) · a gia tốc tối đa (m/s²) · p công suất trên khối lượng (càng lớn càng bốc ở tốc độ cao)
 //   br lực phanh (m/s²) · k độ gắt đánh lái (1/m) · g độ bám ngang của lốp · gt độ bám khi kéo phanh tay (thấp thì trượt nhiều) · z lùi máy quay
 const XE={
-  moto:{r:.45,hl:.5,m:.2,a:5.5,p:52,br:9,k:.24,g:11,gt:3.5,z:0,ten:'xe máy'},
-  car:{r:.95,hl:1.3,m:1.3,a:6.5,p:95,br:11,k:.17,g:7.5,gt:1.3,z:-.45,ten:'ô tô'},
-  suv:{r:1,hl:1.4,m:1.9,a:5.8,p:84,br:10,k:.155,g:6.5,gt:1.5,z:-.5,ten:'SUV'},
-  truck:{r:1.15,hl:2.3,m:5,a:3.1,p:38,br:7,k:.115,g:5,gt:2,z:-.95,ten:'xe tải'},
-  bus:{r:1.3,hl:3.5,m:10,a:2.6,p:33,br:6.5,k:.095,g:5,gt:2.2,z:-1.2,ten:'xe buýt'}};
+  moto:{r:.45,hl:.5,m:.2,a:5,p:40,br:9,k:.2,g:16,gt:16,z:0,ten:'xe máy'},
+  car:{r:.95,hl:1.3,m:1.3,a:6.5,p:95,br:11,k:.17,g:13,gt:13,z:-.45,ten:'ô tô'},
+  suv:{r:1,hl:1.4,m:1.9,a:5.8,p:84,br:10,k:.155,g:12,gt:12,z:-.5,ten:'SUV'},
+  truck:{r:1.15,hl:2.3,m:5,a:3.1,p:38,br:7,k:.115,g:10,gt:10,z:-.95,ten:'xe tải'},
+  bus:{r:1.3,hl:3.5,m:10,a:2.6,p:33,br:6.5,k:.095,g:10,gt:10,z:-1.2,ten:'xe buýt'}};
 const LAN=.35,GIO=.0075,NAY=.25; // cản lăn (m/s²), cản gió (1/m), độ nảy khi va chạm
 const spec=o=>XE[o.t==='moto2'?'moto':o.t],wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),VI='tien-pho';
 export function createGta(c){
@@ -31,7 +31,7 @@ export function createGta(c){
   // nhà đầu tiên chắn trên đoạn thẳng, trả về khoảng cách; hz(t) là cao độ tia nhìn
   function block(x,y,dx,dy,L,hz){for(let t=1;t<L;t+=.8){const X=x+dx*t,Y=y+dy*t;for(const w of poly.get(Math.floor(X/25)*1e5+Math.floor(Y/25))||[])if(!w.loai&&w.h+1.2>hz(t)&&X>w.b[0]&&X<w.b[2]&&Y>w.b[1]&&Y<w.b[3]&&inside(w.p,w.m,X,Y))return t}return L}
   // mặt đường gần nhất: cao độ để chạy được lên cầu
-  function road(x,y,z){const{E,P,RW,grid,nc}=c.net();let b=null;const seen=new Set;for(const i of[Math.floor((x-15)/250),Math.floor((x+15)/250)])for(const j of[Math.floor((y-15)/250),Math.floor((y+15)/250)])for(const e of grid.get(i*1e4+j)||[]){if(seen.has(e))continue;seen.add(e);const st=E[e*7+4],w=RW[e]/2;for(let k=0;k<E[e*7+5]-1;k++){const a=(st+k)*4,ax=P[a],ay=P[a+1],vx=P[a+4]-ax,vy=P[a+5]-ay;if(Math.min(ax,P[a+4])>x+12||Math.max(ax,P[a+4])<x-12||Math.min(ay,P[a+5])>y+12||Math.max(ay,P[a+5])<y-12)continue;const t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(ax+vx*t-x,ay+vy*t-y)-w,h=P[a+2]+(P[a+6]-P[a+2])*t;if(d>5)continue;const s=Math.max(0,d-1.6)*3+Math.abs(h-z)*2+Math.max(0,d);if(!b||s<b.s)b={s,d,z:h,e,on:d<1.6}}}return b}
+  function road(x,y,z){const{E,P,RW,grid,nc}=c.net();let b=null;const seen=new Set;for(const i of[Math.floor((x-15)/250),Math.floor((x+15)/250)])for(const j of[Math.floor((y-15)/250),Math.floor((y+15)/250)])for(const e of grid.get(i*1e4+j)||[]){if(seen.has(e))continue;seen.add(e);const st=E[e*7+4],w=RW[e]/2;for(let k=0;k<E[e*7+5]-1;k++){const a=(st+k)*4,ax=P[a],ay=P[a+1],vx=P[a+4]-ax,vy=P[a+5]-ay;if(Math.min(ax,P[a+4])>x+12||Math.max(ax,P[a+4])<x-12||Math.min(ay,P[a+5])>y+12||Math.max(ay,P[a+5])<y-12)continue;const t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(ax+vx*t-x,ay+vy*t-y)-w,h=P[a+2]+(P[a+6]-P[a+2])*t;if(d>5)continue;const s=Math.max(0,d-1.6)*3+Math.abs(h-z)*2+Math.max(0,d);if(!b||s<b.s)b={s,d,z:h,e,on:d<1.6,a:Math.atan2(vy,vx)}}}return b}
   const wet=(x,y)=>lakes.some(({p,b,h})=>x>b[0]&&x<b[2]&&y>b[1]&&y<b[3]&&inside(p,p.length/2,x,y)&&!h.some(q=>inside(q,q.length/2,x,y)));
   // dời vật tới chỗ mới, trượt dọc tường; trả về mức va chạm 0..1
   function go(o,x,y,pts,r,dt,foot){let bump=0;const cs=Math.cos(o.h),sn=Math.sin(o.h);for(let n=0;n<2;n++)for(const f of pts){const p=push(x+cs*f,y+sn*f,r,foot);if(p){x+=p[0];y+=p[1];const l=Math.hypot(...p);if(l>.004)bump=Math.max(bump,Math.abs(p[0]*cs+p[1]*sn)/l)}}
@@ -41,13 +41,13 @@ export function createGta(c){
   const near=me=>{let b=null,m=1e9;for(const o of[...mine,...A]){if(!o.on||o.foot||o.vis<.5||Math.abs(o.z-me.z)>2)continue;const s=spec(o),t=Math.max(-s.hl,Math.min(s.hl,(o.x-me.x)*-Math.cos(o.h)-(o.y-me.y)*Math.sin(o.h))),d=Math.hypot(o.x+Math.cos(o.h)*t-me.x,o.y+Math.sin(o.h)*t-me.y)-s.r;if(d<2.6&&d<m){m=d;b=o}}return b};
   function crime(n,t){if(cool>0)return;cool=5;hide=0;if(stars<5){stars=Math.min(5,stars+n);say(t)}}
   function act(me){if(!me.free)return;const s=spec(me);
-    if(!me.walk){if(Math.abs(me.v)>5.5)return say('Giảm tốc rồi mới xuống xe được.',2);mine.push({t:me.t,x:me.x,y:me.y,z:me.z,h:me.h,mk:me.mk,c:me.c,c2:me.c2,vis:1,v:0,ln:0,ph:0,on:true,empty:true});if(mine.length>14)mine.shift();
+    if(!me.walk){if(Math.abs(me.v)>5.5)return say('Giảm tốc rồi mới xuống xe được.',2);mine.push({t:me.t,x:me.x,y:me.y,z:me.z,h:me.h,mk:me.mk,c:me.c,c2:me.c2,xanh:me.xanh,vis:1,v:0,ln:0,ph:0,on:true,empty:true});if(mine.length>30)mine.splice(mine.findIndex(o=>!o.tram),1);me.xanh=false;
       const k=s.r+.7;let x=me.x-Math.sin(me.h)*k,y=me.y+Math.cos(me.h)*k;if(push(x,y,.35,true)){x=me.x+Math.sin(me.h)*k;y=me.y-Math.cos(me.h)*k}me.x=x;me.y=y;me.walk=true;me.v=0;me.ln=0;me.ph=0;return}
     const o=near(me);if(!o)return say('Lại gần một chiếc xe rồi bấm lên xe.',2.5);
     if(o.empty)mine=mine.filter(q=>q!==o);else{ // người lái bước xuống rồi đi bộ tiếp
       const b=A.find(q=>q.foot&&!q.on);if(b){c.dress(b);Object.assign(b,{mk:o.t[0]==='m'?(o.mk??0)*57%1:Math.random(),e:o.e,s:o.s,k:0,lane:Math.random(),sd:Math.random()<.5?1:-1,nxt:null,onr:false,cd:20,dir:o.dir,wide:1,x:o.x+Math.sin(o.h)*1.6,y:o.y-Math.cos(o.h)*1.6,z:o.z,h:o.h,vis:1,act:3});if(!c.can(o.e,b.dir,true))b.dir*=-1;at(b,b.e,b.s);c.side(b)}
       o.on=false;o.vis=0;const see=A.some(q=>q.on&&q.foot&&q!==b&&Math.hypot(q.x-me.x,q.y-me.y)<16);if(see)crime(1,'Có người thấy bạn lấy xe! Công an đang tới.');else say('Lấy được xe, không ai thấy.',2.5)}
-    Object.assign(me,{walk:false,t:o.t==='moto2'?'moto':o.t,mk:o.mk??Math.random(),c:o.c,c2:o.c2,x:o.x,y:o.y,z:o.z,h:o.h,v:0,vx:Math.cos(o.h)*o.v*.3,vy:Math.sin(o.h)*o.v*.3,w:0,st:0,ln:0});me.yaw=0;air=vz=0}
+    Object.assign(me,{walk:false,t:o.t==='moto2'?'moto':o.t,mk:o.mk??Math.random(),c:o.c,c2:o.c2,xanh:!!o.xanh,x:o.x,y:o.y,z:o.z,h:o.h,v:0,vx:Math.cos(o.h)*o.v*.3,vy:Math.sin(o.h)*o.v*.3,w:0,st:0,ln:0});me.yaw=0;air=vz=0}
 
   // ---- giao hàng
   function shop(me,a,b){const l=c.shops().filter(s=>{const d=Math.hypot(s.x-me.x,s.y-me.y);return d>a&&d<b});for(let i=0;i<12&&l.length;i++){const s=l[Math.random()*l.length|0],p=c.snap(s.x,s.y);if(p&&Math.hypot(p.x-s.x,p.y-s.y)<45)return{ten:s.ten,x:p.x,y:p.y,z:p.z}}return null}
@@ -77,20 +77,23 @@ export function createGta(c){
     let vf=me.vx*cs+me.vy*sn,vl=-me.vx*sn+me.vy*cs;const hb=!!inp.jump;
     if(inp.gas)vf+=(vf<-.3?s.br:Math.min(s.a,s.p/Math.max(4,Math.abs(vf)))*(hb?.35:1)*(off?.6:1))*dt;
     if(inp.brake){if(vf>.4)vf=Math.max(0,vf-s.br*dt);else if(vf>-5)vf-=3.5*dt}
-    const res=LAN+GIO*vf*vf+(off?1.1+Math.abs(vf)*.22:0)+(inp.gas||inp.brake?0:1.1)+(hb?(me.t==='moto'?6:4.2):0);vf-=Math.sign(vf)*Math.min(Math.abs(vf),res*dt);
+    const res=LAN+GIO*vf*vf+(off?1.1+Math.abs(vf)*.22:0)+(inp.gas||inp.brake?0:1.1)+(hb?6:0);vf-=Math.sign(vf)*Math.min(Math.abs(vf),res*dt);
     // lốp bám ngang có giới hạn: vượt ngưỡng thì trượt, xe văng đuôi
     const grip=(hb?s.gt:s.g)*(off?.55:1),dv=Math.min(Math.abs(vl),Math.max(Math.abs(vl)*grip*dt,.6*dt));vl-=Math.sign(vl)*Math.min(dv,(hb?6:13)*dt);
-    me.slip=Math.abs(vl);me.st=(me.st||0)+((inp.turn||0)-(me.st||0))*Math.min(1,dt*(inp.turn?5:8));
-    const yr=vf*s.k*me.st/(1+(vf/11)**2)*(hb&&me.t!=='moto'?1.75:1)+(me.w||0);me.w=(me.w||0)*Math.exp(-3*dt);const vx=cs*vf-sn*vl,vy=sn*vf+cs*vl;me.vx=vx;me.vy=vy;me.h=wrap(me.h+yr*dt);
-    me.ln+=((me.t==='moto'?-Math.max(-.6,Math.min(.6,Math.atan(vf*yr/9.81))):0)-me.ln)*Math.min(1,dt*7);
+    me.slip=Math.abs(vl);me.st=(me.st||0)+((inp.turn||0)-(me.st||0))*Math.min(1,dt*(inp.turn?4:8));
+    // lái đơn giản: vào cua thì tự giảm tốc; thả tay lái thì xe tự thẳng theo tim đường
+    const cua=9-Math.abs(me.st)*2;if(Math.abs(me.st)>.35&&vf>cua)vf=Math.max(cua,vf-9*dt);
+    let giu=0;if(!inp.turn&&vf>2&&me.gr?.on){let a=wrap(me.gr.a-me.h);if(Math.abs(a)>Math.PI/2)a=wrap(a+Math.PI);if(Math.abs(a)<.6)giu=Math.max(-.7,Math.min(.7,a*2.2))}
+    const yr=vf*s.k*me.st/(1+(vf/11)**2)+giu+(me.w||0)+((me.vuong=Math.max(0,(me.vuong||0)-dt))>0&&Math.abs(vf)<4?me.st*1.7:0);me.w=(me.w||0)*Math.exp(-3*dt);const vx=cs*vf-sn*vl,vy=sn*vf+cs*vl;me.vx=vx;me.vy=vy;me.h=wrap(me.h+yr*dt);
+    me.ln+=((me.t==='moto'?Math.abs(vf)<1?0:-Math.max(-.12,Math.min(.12,vf*yr*.014)):0)-me.ln)*Math.min(1,dt*7);
     let nx=me.x+me.vx*dt,ny=me.y+me.vy*dt;const sp=Math.hypot(me.vx,me.vy);cs=Math.cos(me.h);sn=Math.sin(me.h);
     for(const o of[...mine,...cops,...A]){if(!o.on||Math.abs(o.x-nx)+Math.abs(o.y-ny)>14||Math.abs(o.z-me.z)>2.5)continue;
       if(o.foot){const X=o.x-nx,Y=o.y-ny,f=(X*cs+Y*sn)*Math.sign(vf||1),l=-X*sn+Y*cs,w=s.r+.6;if(Math.abs(l)<w&&f>-s.hl-.6&&f<s.hl+1+sp*.35&&sp>.8){const k=(l<0?-1:1)*Math.min(w-Math.abs(l),dt*(3+sp*.8));o.x-=sn*k;o.y+=cs*k;if(f<s.hl+.7&&sp>8&&Math.abs(l)<w*.6){me.vx*=.8;me.vy*=.8;crime(1,'Suýt đụng người đi bộ!')}}continue}
       const t=spec(o);for(const a of[-s.hl,0,s.hl])for(const b of[-t.hl,0,t.hl]){const X=nx+cs*a-o.x-Math.cos(o.h)*b,Y=ny+sn*a-o.y-Math.sin(o.h)*b,d=Math.hypot(X,Y)||.01,m=s.r+t.r-d;if(m<=0)continue;
         // bảo toàn động lượng: xe nhẹ bị hất, xe nặng hầu như không suy suyển
         const n=[X/d,Y/d],q=t.m/(s.m+t.m),ox=Math.cos(o.h)*(o.v||0)+(o.px||0),oy=Math.sin(o.h)*(o.v||0)+(o.py||0),rv=(me.vx-ox)*n[0]+(me.vy-oy)*n[1];nx+=n[0]*m*q;ny+=n[1]*m*q;o.x-=n[0]*m*(1-q);o.y-=n[1]*m*(1-q);if(rv>=0)continue;
-        const J=-(1+NAY)*rv;me.vx+=n[0]*J*q;me.vy+=n[1]*J*q;o.px=(o.px||0)-n[0]*J*(1-q);o.py=(o.py||0)-n[1]*J*(1-q);o.v*=.4;me.w=Math.max(-2.5,Math.min(2.5,(me.w||0)+(cs*n[1]-sn*n[0])*a*J*q*.12));if(rv<-6&&!cops.includes(o))crime(1,'Va chạm giao thông! Công an đang tới.')}}
-    const X0=nx,Y0=ny,b=go(me,nx,ny,[-s.hl,s.hl],s.r,dt);if(b>1){me.vx*=-.25;me.vy*=-.25}else{const X=me.x-X0,Y=me.y-Y0,l=Math.hypot(X,Y);if(l>.002){const vn=(me.vx*X+me.vy*Y)/l;if(vn<0){me.vx-=X/l*vn*(1+NAY);me.vy-=Y/l*vn*(1+NAY);me.vx*=1-Math.min(.5,.6*dt+.02*-vn);me.vy*=1-Math.min(.5,.6*dt+.02*-vn)}}}
+        const J=-(1+NAY)*rv;me.vx+=n[0]*J*q;me.vy+=n[1]*J*q;o.px=(o.px||0)-n[0]*J*(1-q);o.py=(o.py||0)-n[1]*J*(1-q);o.v*=.4;me.w=Math.max(-2.5,Math.min(2.5,(me.w||0)+(cs*n[1]-sn*n[0])*a*J*q*.12));if(rv<-9&&!cops.includes(o))crime(1,'Va chạm giao thông! Công an đang tới.')}}
+    const X0=nx,Y0=ny,b=go(me,nx,ny,[-s.hl,s.hl],s.r,dt);if(b)me.vuong=.5;/* vừa chạm vật cản: giữ phím rẽ là xoay được đầu xe ra */if(b>1){me.vx*=-.25;me.vy*=-.25}else{const X=me.x-X0,Y=me.y-Y0,l=Math.hypot(X,Y);if(l>.002){const vn=(me.vx*X+me.vy*Y)/l;if(vn<0){me.vx-=X/l*vn*(1+NAY);me.vy-=Y/l*vn*(1+NAY);const gi=Math.hypot(me.vx,me.vy);if(gi>1&&-vn<gi*2){const t=wrap(Math.atan2(me.vy,me.vx)-me.h);if(Math.abs(t)<1.2)me.h=wrap(me.h+Math.max(-3*dt,Math.min(3*dt,t)))}}}}
     if(!inp.gas&&Math.hypot(me.vx,me.vy)<.06)me.vx=me.vy=0;me.v=me.vx*Math.cos(me.h)+me.vy*Math.sin(me.h)}
   // xe bị tông trượt đi rồi dừng do ma sát
   const slide=dt=>{for(const o of[...mine,...cops,...A]){if(!o.px&&!o.py)continue;const v=Math.hypot(o.px,o.py),k=Math.max(0,v-7*dt)/(v||1);if(o.on&&!o.foot)go(o,o.x+o.px*dt,o.y+o.py*dt,[-spec(o).hl,spec(o).hl],spec(o).r,dt);o.px*=k;o.py*=k;if(v<.1)o.px=o.py=0}};
@@ -104,24 +107,25 @@ export function createGta(c){
     for(const p of cops){veh(p);if(p.vis<.8)continue;const b=Math.floor(u.uT.value*5)%2;for(const k of[-1,1])put(O.beacon,p.x-Math.sin(p.h)*k*.34,p.y+Math.cos(p.h)*k*.34,p.z+1.62,p.h,1,0,0,p.vis,(k>0)===!!b?[.15,.35,3]:[.1,.12,.35],[0,0,0])}
     if(me.walk){me.pose=0;c.shade(me.x,me.y,me.z,.42,1);const z=me.z;me.z+=air;if(!me.fp&&!ST.person(me,1))put(O.man,me.x,me.y,me.z,me.h,1,me.ph,0,1,[.95,.95,.93],[.6,.55,.42]);me.z=z}else if(!me.fp)veh(me);else if(me.t==='moto'){me.empty=true;veh(me);me.empty=false}}
 
-  return{act,work,near,tour,viec,
+  return{
+    dau:l=>{mine.push(...l)},act,work,near,tour,viec,
     // công trình lớn không có trong lớp nhà vẫn cản được xe và người
     khoi(x,y,a,dai,rong,h){const c0=Math.cos(a),s0=Math.sin(a);solid([[1,1],[-1,1],[-1,-1],[1,-1]].flatMap(([i,j])=>[x+c0*i*dai/2-s0*j*rong/2,y+s0*i*dai/2+c0*j*rong/2]),4,0,h)},
     // mắt người chơi: [lệch về trước, cao]
     eye:me=>me.walk?[.12,1.62+air+(Math.abs(me.v)>.3?Math.sin(performance.now()*(me.v>3?.016:.009))*.03:0)]:{moto:[-.5,1.45],car:[.35,1.3],suv:[.35,1.5],truck:[spec(me).hl*.75,2.2],bus:[spec(me).hl*.85,2.2]}[me.t]||[.3,1.5],room:me=>me.walk?.8:spec(me).hl+spec(me).r+.6,
-    start(me){mine=[];cops=[];stars=bust=cool=hide=0;job=null;air=vz=0;Object.assign(me,{free:true,walk:false,vx:0,vy:0,w:0,st:0,mk:.55,vis:1,ph:0,pose:0,c:[.86,.16,.13],c2:[.98,.75,.2]});say('Xe này của bạn. Bấm F để xuống xe, M để nhận đơn giao hàng.',7)},
-    stop(){mine=[];cops=[];job=null;stars=0;beam.visible=false},
+    start(me){mine=mine.filter(o=>o.tram);cops=[];stars=bust=cool=hide=0;job=null;air=vz=0;Object.assign(me,{free:true,walk:false,vx:0,vy:0,w:0,st:0,mk:.55,vis:1,ph:0,pose:0,c:[.86,.16,.13],c2:[.98,.75,.2]});say('Xe này của bạn. Bấm F để xuống xe, M để nhận đơn giao hàng.',7)},
+    stop(){mine=mine.filter(o=>o.tram);cops=[];job=null;stars=0;beam.visible=false},
     solids(med,fen,bo){for(const q of bo)strip(q,.15,4);for(const[,w,...q]of med)strip(q,w/20,1);for(const[,...q]of fen)strip(q,.12,2)},
     lakes(w){lakes=w.map(p=>{const f=r=>Float32Array.from(r,v=>v/10),o=f(p[0]),b=[1e9,1e9,-1e9,-1e9];for(let i=0;i<o.length;i+=2){b[0]=Math.min(b[0],o[i]);b[1]=Math.min(b[1],o[i+1]);b[2]=Math.max(b[2],o[i]);b[3]=Math.max(b[3],o[i+1])}return{p:o,b,h:p.slice(1).map(f)}})},
     cars:()=>[...mine,...cops],show,
     step(me,dt,inp){if((wallAt-=dt)<0){wallAt=.5;walls(me.x,me.y)}if(me.walk)foot(me,dt,inp);else drive(me,dt,inp);slide(dt);police(me,dt);viec(me,dt);
       const t=me.walk?0:spec(me).z;me.zo=(me.zo||0)+((me.walk?.25:t)-(me.zo||0))*Math.min(1,dt*3);if(!me.walk)me.ch=wrap(me.ch+wrap(me.h-me.ch)*Math.min(1,dt*6))},
-    state(me){const o=me.free&&me.walk?near(me):null,n=c.net();return{free:!!me.free,walk:!!me.walk,xe:o?spec(o).ten:'',stars,money:vnd(money),msg,street:me.free&&me.gr?n.names[n.E[me.gr.e*7+6]]:null,job:job&&{tour:job.tour&&[job.i+1,job.l.length],ten:job.ten,lay:!!job.lay,d:Math.round(Math.hypot(job.x-me.x,job.y-me.y)),con:job.lay?0:Math.ceil(job.con)}}},
+    state(me){const o=me.free&&me.walk?near(me):null,n=c.net();return{free:!!me.free,walk:!!me.walk,xe:o?(o.xanh?(o.t[0]==='m'?'xe máy điện':'taxi điện'):spec(o).ten):'',stars,money:vnd(money),msg,street:me.free&&me.gr?n.names[n.E[me.gr.e*7+6]]:null,job:job&&{tour:job.tour&&[job.i+1,job.l.length],ten:job.ten,lay:!!job.lay,d:Math.round(Math.hypot(job.x-me.x,job.y-me.y)),con:job.lay?0:Math.ceil(job.con)}}},
     // bản đồ nhỏ, hướng nhìn luôn ở phía trên
     mini(me,g,S){if(!c.net().grid)return;const{E,P,RW,grid}=c.net(),R=150,k=S/2/R,a=me.ch+me.yaw,cs=Math.sin(a),sn=Math.cos(a),pt=(x,y)=>{const X=x-me.x,Y=y-me.y;return[S/2+(X*cs-Y*sn)*k,S/2-(X*sn+Y*cs)*k]};g.clearRect(0,0,S,S);g.save();g.beginPath();g.arc(S/2,S/2,S/2,0,7);g.clip();g.fillStyle='#24323bd9';g.fillRect(0,0,S,S);g.lineCap=g.lineJoin='round';const seen=new Set;
       for(let i=Math.floor((me.x-R)/250);i<=Math.floor((me.x+R)/250);i++)for(let j=Math.floor((me.y-R)/250);j<=Math.floor((me.y+R)/250);j++)for(const e of grid.get(i*1e4+j)||[]){if(seen.has(e))continue;seen.add(e);const cl=E[e*7+2],st=E[e*7+4];g.strokeStyle=cl<6?'#f4f1e6':'#93a3ab';g.lineWidth=Math.max(1.2,RW[e]*k*1.1);g.beginPath();for(let q=0;q<E[e*7+5];q++)g.lineTo(...pt(P[(st+q)*4],P[(st+q)*4+1]));g.stroke()}
       const dot=(x,y,r,f,edge)=>{let[X,Y]=pt(x,y);const d=Math.hypot(X-S/2,Y-S/2),m=S/2-r-2;if(d>m){if(!edge)return;X=S/2+(X-S/2)*m/d;Y=S/2+(Y-S/2)*m/d}g.fillStyle=f;g.strokeStyle='#0009';g.lineWidth=1.5;g.beginPath();g.arc(X,Y,r,0,7);g.fill();g.stroke()};
       for(const o of mine)dot(o.x,o.y,S*.022,'#6fc3ff');for(const p of cops)dot(p.x,p.y,S*.034,u.uT.value*4%2<1?'#2f6bff':'#ff3b30',true);if(job)dot(job.x,job.y,S*.045,'#ffb81f',true);
       const h=a-me.h;g.translate(S/2,S/2);g.rotate(h);g.fillStyle='#fff';g.strokeStyle='#000a';g.lineWidth=2;g.beginPath();g.moveTo(0,-S*.065);g.lineTo(S*.045,S*.05);g.lineTo(0,S*.025);g.lineTo(-S*.045,S*.05);g.closePath();g.stroke();g.fill();g.restore()},
-    debug:()=>({mine:mine.length,cops:cops.map(p=>[Math.round(p.x),Math.round(p.y),+p.v.toFixed(1),!!p.home]),stars,money,job,polys:poly.size,lakes:lakes.length})
+    debug:()=>({mine:mine.length,tram:mine.filter(o=>o.tram).map(o=>[o.t,Math.round(o.x),Math.round(o.y)]),cops:cops.map(p=>[Math.round(p.x),Math.round(p.y),+p.v.toFixed(1),!!p.home]),stars,money,job,polys:poly.size,lakes:lakes.length})
   }}

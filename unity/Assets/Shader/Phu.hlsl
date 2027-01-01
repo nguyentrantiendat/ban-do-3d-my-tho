@@ -3,7 +3,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 TEXTURE2D(_Anh);SAMPLER(sampler_Anh);TEXTURE2D(_Mai);SAMPLER(sampler_Mai);TEXTURE2D(_Mat);SAMPLER(sampler_Mat);TEXTURE2D(_La);SAMPLER(sampler_La);TEXTURE2D(_Dua);SAMPLER(sampler_Dua);TEXTURE2D(_Vo);SAMPLER(sampler_Vo);
 CBUFFER_START(UnityPerMaterial)
-half4 _Mau;
+half4 _Mau;float _Xanh;
 CBUFFER_END
 static const float3 CHAN=float3(.80,.875,.915),TROI=float3(.47,.69,.89);
 float h1(float n){return frac(sin(n)*43758.5453);}

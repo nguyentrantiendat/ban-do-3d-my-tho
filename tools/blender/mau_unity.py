@@ -84,6 +84,7 @@ for ten, cao in NGUOI.items():
             if lai: nham(B(S + 'Arm'), B(S + 'ForeArm'), k * .35, -1, .55); nham(B(S + 'ForeArm'), B(S + 'Hand'), k * .02, -.12, 1)
             else: nham(B(S + 'Arm'), B(S + 'ForeArm'), k * .2, -1, .2); nham(B(S + 'ForeArm'), B(S + 'Hand'), -k * .1, -.35, 1)
         luu(ten + ('_lai' if lai else '_sau'), True)
+HA = 1.3
 ghe = {}
 for ten in XE:
     ob = nap('pho/xe/' + ten + '.glb'); anh(ob, ten, 512); p, n, uv, t = lay(ob); lo, hi = p[:, 2].min(), p[:, 2].max()
@@ -98,6 +99,10 @@ for ten, dai in OTO.items():
 ob = nap('choMyTho.glb'); anh(ob, 'choMyTho', 2048); p, n, uv, t = lay(ob)
 c, s = np.cos(-.06), np.sin(-.06); R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 CHO = os.environ.get('CHO', 'doi'); q, w = (p, n) if CHO == 'xy' else (doi(p), doi(n)); them('choMyTho', q @ R.T + np.array([869, 253, 0]), w @ R.T, uv, t, False)
+# Cầu Quay: bỏ phần dốc hai đầu (game có dốc riêng) và dây đèn; hạ HA như tools/unity/xuat_khu_pho.mjs
+ob = [nap('cauQuay.glb'), bpy.data.objects.get('cauQuay')][1]; anh(ob, 'cauQuay', 1024); p, n, uv, t = lay(ob); q, w = doi(p), doi(n)
+T = t.reshape(-1, 3); t = T[(abs(q[T][:, :, 0]) < 32.4).all(1)].reshape(-1); c, s = np.cos(-.08), np.sin(-.08); R = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+them('cauQuay', q @ R.T + np.array([942.5, 93.5, -HA]), w @ R.T, uv, t, False)
 with open(D + 'DuLieu/mau.bytes', 'wb') as f:
     f.write(struct.pack('<i', len(ra)))
     for ten, v, i in ra: b = ten.encode(); f.write(struct.pack('<i', len(b)) + b + struct.pack('<ii', len(v), len(i)) + v.tobytes() + i.tobytes())

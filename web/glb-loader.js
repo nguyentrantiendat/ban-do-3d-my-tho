@@ -1,6 +1,7 @@
 // Nạp mô hình .glb tối ưu xuất từ Meshy/Blender (streaming theo khoảng cách, frustum culling & đồng bộ ánh sáng mặt trời)
-import {Group,DirectionalLight,HemisphereLight,AmbientLight,MeshLambertMaterial,NoColorSpace,Frustum,Sphere} from 'three';
+import {Group,DirectionalLight,HemisphereLight,AmbientLight,MeshLambertMaterial,MeshBasicMaterial,NoColorSpace,SRGBColorSpace,Frustum,Sphere} from 'three';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 export function createGlbManager(scene, onSwap, compileObj) {
   const root = new Group();
@@ -11,7 +12,8 @@ export function createGlbManager(scene, onSwap, compileObj) {
   root.add(sunL, hemiL, ambL);
   scene.add(root);
 
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const den = []; // vật liệu dây đèn trang trí, chỉ sáng khi trời tối
   const entries = new Map();
   const tmpSph = new Sphere();
   let ready = false;
@@ -63,8 +65,9 @@ export function createGlbManager(scene, onSwap, compileObj) {
                 n.frustumCulled = false;
                 // Đổi từ MeshStandardMaterial (shader 99KB gây khựng 170ms D3D11!) sang MeshLambertMaterial siêu nhẹ (~8KB) giữ nguyên texture & ánh sáng thật
                 const conv = m => {
-                  if (m.map) { m.map.colorSpace = NoColorSpace; m.map.anisotropy = 2; m.map.needsUpdate = true; }
-                  const lm = new MeshLambertMaterial({ map: m.map || null, color: e.tint ? e.tint : (m.color || 0xffffff), side: m.side });
+                  if (m.name.startsWith('den_')) { const b = new MeshBasicMaterial({ color: m.color, transparent: true, opacity: 0, depthWrite: false }); b.visible = false; den.push(b); if (lastU) sangDen(lastU); return b; }
+                  if (m.map) { m.map.colorSpace = e.srgb ? SRGBColorSpace : NoColorSpace; m.map.anisotropy = 2; m.map.needsUpdate = true; }
+                  const lm = new MeshLambertMaterial({ map: m.map || null, color: e.tint ? e.tint : (m.color || 0xffffff), toneMapped: false, side: m.side });
                   m.dispose?.();
                   return lm;
                 };
@@ -87,8 +90,9 @@ export function createGlbManager(scene, onSwap, compileObj) {
     }
   }
 
+  function sangDen(u) { const k = Math.max(0, 1 - 2.2 * u.uDay.value); for (const b of den) { b.opacity = k; b.visible = k > .02; } }
   function syncSun(u) {
-    lastU = u;
+    lastU = u; sangDen(u);
     const s = u.uSun.value;
     sunL.position.set(s.x * 500, s.y * 500, Math.max(50, s.z * 500));
     sunL.color.copy(u.uSunC.value).multiplyScalar(1.9);
