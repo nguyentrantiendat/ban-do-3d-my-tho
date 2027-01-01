@@ -32,6 +32,7 @@ void main(){
    c=mix(c,paint,m*ok*wear*.9);rough=mix(rough,.6,m*ok*.5);
   }
  }
+ rough=clamp(rough-.34*smoothstep(.62,.86,ns(vW.xy*.23+7.)),.3,1.);
  out4(c,rough);
 }`;
 const WALK=COM+`

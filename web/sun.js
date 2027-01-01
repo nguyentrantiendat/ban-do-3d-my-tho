@@ -20,7 +20,7 @@ export function palette(min){
   const s=sunAt(min),a=Math.max(-14,Math.min(35,s.alt));let i=0;while(i<SKY.length-2&&a>SKY[i+1][0])i++;
   const p=SKY[i],q=SKY[i+1],t=(a-p[0])/(q[0]-p[0]),lin=k=>p[k]+(q[k]-p[k])*t;let d=Math.max(0,Math.min(1,(s.alt+8)/13));d=d*d*(3-2*d);
   const o={},gold=lin(5);
-  for(const k in DAY){o[k]=mix(NIGHT[k],DAY[k],d);if(!['text','halo','lit','wt'].includes(k))o[k]=mix(o[k],k==='water'||k==='wl'?'#cc8e62':'#d49264',gold*(k==='water'?.45:.25))}
+  for(const k in DAY){o[k]=mix(NIGHT[k],DAY[k],d);if(!['text','halo','lit','wt'].includes(k))o[k]=mix(o[k],k==='water'||k==='wl'?'#cc8e62':['bg','built','civic','case','cemetery'].includes(k)?'#8a6448':'#c98a5e',gold*(k==='water'?.45:k==='bg'||k==='built'||k==='civic'?1.15:.4))}
   const dark=d<.5,T=dark?NIGHT:DAY;o.text=T.text;o.halo=T.halo;o.wt=T.wt;
   return{...s,...o,min,sky:mix(p[1],q[1],t),hor:mix(p[2],q[2],t),sun:mix(p[3],q[3],t),power:lin(4),gold,day:d,dark};
 }

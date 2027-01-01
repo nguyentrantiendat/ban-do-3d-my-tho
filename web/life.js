@@ -8,6 +8,9 @@ import {createStreet} from './street.js';
 import {createGta} from './gta.js';
 import {createRoads} from './roads.js';
 import {rail} from './shore.js';
+import {createHauKy} from './hau-ky.js';
+import {createDoPho} from './do-pho.js';
+import {createHat} from './hat.js';
 
 const Q='?v='+__V__,C0=40075016.686*Math.cos(10.355*Math.PI/180),my=la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2,Y0=my(10.355),X0=(106.36+180)/360;
 export const toXY=(lng,lat)=>[(lng-106.36)/360*C0,(Y0-my(lat))*C0];
@@ -26,7 +29,7 @@ uniform vec3 uCam,uSun,uSunC,uHor,uSky,uAmb,uWater;
 float h1(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
 float h2(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-float fogv(float d){float s=max(3000.,uCam.z*3.0);return smoothstep(s,s+15500.,d)*.72;}
+float fogv(float d){float s=max(3000.,uCam.z*3.0)*mix(1.,.5,uGold);return smoothstep(s,s+15500.,d)*.72;}
 `;
 const F_HEAD=F_LIGHT+`uniform sampler2D uSh;
 uniform mat4 uShM;uniform vec3 uShP;
@@ -36,10 +39,27 @@ float cut(vec3 w){if(uMe.w<=0.||w.z<uMe.z-.7)return 0.;vec3 a=uMe.xyz-uCam,d=w-u
 vec3 toLin(vec3 c){return pow(max(c,vec3(0.)),vec3(2.2));}
 vec3 toSrgb(vec3 c){return pow(max(c,vec3(0.)),vec3(1./2.2));}
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
-vec3 tone(vec3 x){return toSrgb(aces(x));}
+// chỉnh màu (color grading): vùng tối ngả xanh lam, vùng sáng ngả ấm, tăng nhẹ tương phản và độ tươi
+vec3 mau(vec3 c){float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,1.08+.10*uGold);c*=mix(vec3(.96,.99,1.05),mix(vec3(1.015,1.,.985),vec3(1.07,1.,.90),uGold),smoothstep(.12,.7,l));return clamp(mix(c,c*c*(3.-2.*c),.16),0.,1.);}
+vec3 tone(vec3 x){return mau(toSrgb(aces(x)));}
+// HDRI bầu trời (web/hau-ky.js): mip thấp là ánh sáng khuếch tán, mip cao là ảnh phản chiếu nét
+uniform sampler2D uEnv;uniform float uEnvOn;
+vec3 env(vec3 d,float lod){return textureLod(uEnv,vec2(atan(d.y,d.x)*.1591549+.5,asin(clamp(d.z,-1.,1.))*.3183099+.5),lod).rgb;}
+// normal map trong hệ tiếp tuyến suy từ đạo hàm của toạ độ ảnh
+vec3 nmap(vec3 n,vec3 w,vec2 uv,vec3 t,float k){t=t*2.-1.;vec3 d1=dFdx(w),d2=dFdy(w);vec2 u1=dFdx(uv),u2=dFdy(uv);vec3 p2=cross(d2,n),p1=cross(n,d1),T=p2*u1.x+p1*u2.x,B=p2*u1.y+p1*u2.y;float m=dot(T,T)+dot(B,B);if(m<1e-12)return n;float i=inversesqrt(m*.5);return normalize(T*i*t.x*k+B*i*t.y*k+n*max(t.z,.2));}
+// tán xạ dưới bề mặt: viền sáng tối chuyển ấm, ánh sáng lọt qua phần mỏng khi ngược nắng
+vec3 sss(vec3 c,vec3 n,vec3 w,vec3 am,float k){float d=dot(n,uSun),q=max((d+.55)/1.55,0.)-max(d,0.),b=pow(max(dot(normalize(w-uCam),uSun),0.),4.)*max(.35-d*.5,0.);return toLin(c)*am*toLin(uSunC)*(q*.75+b*1.1)*k*(.3+1.6*uDay);}
+// vệt ố chảy xuống từ gờ tường, rêu chân tường: nhiễu thủ tục nhiều lớp
+float vet(vec3 w,vec3 n){float t=dot(w.xy,vec2(-n.y,n.x)),a=ns(vec2(t*2.1,w.z*.16)),b=ns(vec2(t*7.3,w.z*.34+3.));return smoothstep(.6,1.,a*.62+b*.42)*.2+smoothstep(1.3,0.,w.z+ns(vec2(t*1.4,2.))*1.1-.5)*.26;}
 vec2 tileUV(vec2 uv,vec2 o,vec2 sz){vec2 pad=vec2(.008);return o+pad+fract(uv)*(sz-pad*2.);}
 float shadk(vec3 w,float k){if(uShP.x<.01)return 1.;vec3 q=(uShM*vec4(w,1.)).xyz;float e=max(abs(q.x),abs(q.y));if(e>.99||abs(q.z)>.99)return 1.;q=q*.5+.5;
- float s=uShP.y>0.?(step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(-.55,-.35)*uShP.y).r)+step(q.z-uShP.z*k,texture2D(uSh,q.xy+vec2(.55,.35)*uShP.y).r))*.5:step(q.z-uShP.z*k,texture2D(uSh,q.xy).r);
+ float s=0.;
+ if(uShP.y>0.){ // bóng mềm: càng xa vật che thì viền bóng càng rộng
+  float z=q.z-uShP.z*k,g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832,b=0.,m=0.;
+  for(int i=0;i<4;i++){float a=g+float(i)*1.5708,d=texture2D(uSh,q.xy+vec2(cos(a),sin(a))*uShP.y*3.).r,t=step(d,z);b+=d*t;m+=t;}
+  float r=m<.5?.8:clamp((z-b/m)*260.,.7,3.6);
+  for(int i=0;i<8;i++){float a=g+float(i)*2.39996,l=sqrt((float(i)+.5)/8.)*r;s+=step(z-uShP.z*(r-.7)*.5,texture2D(uSh,q.xy+vec2(cos(a),sin(a))*l*uShP.y).r);}s*=.125;
+ }else s=step(q.z-uShP.z*k,texture2D(uSh,q.xy).r);
  return mix(1.,mix(s,1.,smoothstep(.8,.98,e)),uShP.x);}
 float shade(vec3 w){return shadk(w,1.);}
 vec3 litPBR(vec3 c,vec3 n,vec3 w,float rough,float ao){
@@ -52,11 +72,14 @@ vec3 litPBR(vec3 c,vec3 n,vec3 w,float rough,float ao){
  vec3 ambL=toLin(uAmb)*(.42+.34*uDay);
  vec3 sunL=toLin(uSunC)*(2.15+1.10*uDay);
  vec3 skyBounce=mix(ambL*vec3(.56,.52,.44),ambL*vec3(.86,1.02,1.26),n.z*.5+.5);
+ if(uEnvOn>.5){vec3 e=env(n,5.);skyBounce*=mix(vec3(1.),e/max(dot(e,vec3(.3,.59,.11)),.004),.16)*mix(vec3(1.),vec3(1.42,1.02,.72),uGold);}
+ // nảy sáng (GI gần đúng): nắng đập xuống mặt đường hắt lên tường và gầm mái, yếu dần theo độ cao
+ skyBounce+=sunL*max(uSun.z,0.)*vec3(.082,.069,.052)*(.95-.95*n.z)*exp(-max(w.z,0.)*.07);
  vec3 diff=alb*(skyBounce*ao+sunL*sh*(ndl*1.08+wrap*.10));
  vec3 H=normalize(uSun+V);
  float sp=pow(max(dot(n,H),0.),mix(88.,10.,rough))*mix(.55,.025,rough)*sh*smoothstep(0.,.14,ndl);
  float fr=pow(1.-max(dot(n,V),0.),4.5)*(1.-rough)*.20;
- vec3 spec=sunL*sp+toLin(mix(uHor,uSky,.6))*fr*(.25+.75*uDay);
+ vec3 spec=sunL*sp+(uEnvOn>.5?min(env(reflect(-V,n),rough*6.),vec3(3.)):toLin(mix(uHor,uSky,.6))*(.25+.75*uDay))*fr;
  return diff+spec;
 }
 vec3 lit(vec3 c,vec3 n,vec3 w){return litPBR(c,n,w,.78,1.);}
@@ -68,7 +91,7 @@ const blend={transparent:true,blending:CustomBlending,blendSrc:OneFactor,blendDs
 const BLD_V=`attribute vec2 aUv;attribute vec4 aK;uniform float uGrow;varying vec3 vW,vC;varying vec2 vU;varying float vK;
 void main(){vec3 p=position;p.z*=uGrow;vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vC=aK.rgb/255.;vK=aK.a;vU=aUv/20.;gl_Position=projectionMatrix*w;}`;
 
-const BLD_F=`uniform sampler2D uShopTex,uRoofTex;
+const BLD_F=`uniform sampler2D uShopTex,uRoofTex,uShopN,uRoofN;
 `+FN+`varying vec3 vW,vC;varying vec2 vU;varying float vK;
 void main(){
 #ifdef CUT
@@ -100,9 +123,11 @@ void main(){
    auv=tileUV(cellUV,vec2(styleCol*.25,isGround?0.:.5),vec2(.25,.5));
   }
   vec3 tx=texture2D(uShopTex,auv).rgb;
+  vec3 n0=n;if(dist<170.)n=nmap(n,vW,vU,texture2D(uShopN,auv).rgb,1.1*(1.-smoothstep(90.,170.,dist)));
   float macro=.93+.13*ns(vW.xy*.065+sd);
   c=tx*mix(vec3(1.),vC*(ind?1.:1.04),ind?.28:.38)*macro;
   ao=mix(ind?.7:.64,1.,smoothstep(0.,2.3,vU.y))*mix(ind?1.:.86,1.,smoothstep(0.,.14,1.-cellUV.y));
+  c*=1.-vet(vW,n0)*(1.-smoothstep(150.,420.,dist));
   if(ind){rough=.48;}
   else{
    float glassMask=0.,shopMask=0.,u_=cellUV.x,v_=cellUV.y;
@@ -128,7 +153,8 @@ void main(){
   bool isBlue=vC.b>vC.r*1.05,isClay=vC.r>vC.b*1.22&&vC.g>vC.b*1.02,isRed=vC.r>vC.b*1.12&&!isClay;
   vec2 ro=isFlat?vec2(.5,0.):isBlue?vec2(.5,.5):isClay?vec2(0.,.5):isRed?vec2(0.,0.):vec2(.5,.5);
   vec2 ruv=isFlat?((mod(sd,2.)>.5?vU.yx:vU)*.11+vec2(sd*.17,sd*.29)):vU*.34;
-  vec3 tx=texture2D(uRoofTex,tileUV(ruv,ro,vec2(.5,.5))).rgb;
+  vec2 rq=tileUV(ruv,ro,vec2(.5,.5));vec3 tx=texture2D(uRoofTex,rq).rgb;
+  if(dist<260.)n=nmap(n,vW,ruv,texture2D(uRoofN,rq).rgb,1.2*(1.-smoothstep(140.,260.,dist)));
   float avg=dot(tx,vec3(.3,.59,.11)),wth=.89+.20*ns(vW.xy*.06+sd);
   if(isFlat){c=mix(vec3(avg),tx,.62)*wth*mix(vec3(1.),vC,.38);rough=.88;}
   else{
@@ -139,6 +165,8 @@ void main(){
   c*=mix(.85,1.12,abs(n.x));rough=.22;
  }
 
+ // độ nhám đổi theo vân ảnh: chỗ tối và sờn thì nhám, chỗ sáng nhẵn bóng hơn
+ rough=clamp(rough-(dot(c,vec3(.3,.59,.11))-.5)*.22+(ns(vW.xy*.9+vW.z*1.7)-.5)*.16,.08,.97);
  vec3 o=litPBR(c,n,vW,rough,ao)+toLin(ec)*em*.78;
  o=tone(o);
  gl_FragColor=vec4(mix(o,uHor,fogv(dist)),1.);
@@ -236,10 +264,13 @@ void main(){
  vec3 n=dot(vN,vN)>.15?normalize(vN):nrm(vW);
  float dist=distance(vW,uCam),rough=vK>3.5&&vK<4.5?.12:.76;
  vec3 o=litPBR(vC,n,vW,rough,1.);
+#ifdef MAN
+ o+=sss(vC,n,vW,vec3(1.,.42,.26),.55);
+#endif
  if(vK>3.5&&vK<4.5){
   vec3 V=normalize(vW-uCam),r=reflect(V,n);
   float fr=.18+.82*pow(1.-max(dot(-V,n),0.),3.);
-  o=mix(o,toLin(mix(uHor,uSky,clamp(r.z*1.4,0.,1.)))*(.42+.58*uDay)+toLin(uSunC)*pow(max(dot(r,uSun),0.),48.)*2.2,clamp(fr*.68,.16,.72));
+  o=mix(o,(uEnvOn>.5?min(env(r,1.),vec3(4.)):toLin(mix(uHor,uSky,clamp(r.z*1.4,0.,1.)))*(.42+.58*uDay))+toLin(uSunC)*pow(max(dot(r,uSun),0.),48.)*2.2,clamp(fr*.68,.16,.72));
  }
  if(vK>5.5&&vK<8.5)o=mix(o,toLin(vC)*2.2,vLit);
  if(vK>1.5&&vK<3.5)o=mix(o,toLin(vC)*1.85,1.-uDay*.52);
@@ -268,7 +299,7 @@ void main(){
  gl_FragColor=vec4(mix(o,uHor,fogv(dist)),1.);
 }`;
 
-const LM_F=`uniform sampler2D uLandTex,uRoofTex;
+const LM_F=`uniform sampler2D uLandTex,uRoofTex,uLandN,uRoofN;
 `+FN+`varying vec3 vW,vC,vN;varying vec2 vUv;varying float vK,vLit,vLf;
 void main(){
  vec3 n=dot(vN,vN)>.15?normalize(vN):nrm(vW),c=vC;
@@ -289,14 +320,17 @@ void main(){
    else{o0=vec2(.5,0.);rough=.86;}
   }
   c=(rf?texture2D(uRoofTex,tileUV(uv0,o0,s0)).rgb:texture2D(uLandTex,tileUV(uv0,o0,s0)).rgb)*vC;
+  if(dist<170.)n=nmap(n,vW,uv0,rf?texture2D(uRoofN,tileUV(uv0,o0,s0)).rgb:texture2D(uLandN,tileUV(uv0,o0,s0)).rgb,1.-smoothstep(90.,170.,dist));
+  if(!rf)c*=1.-.6*vet(vW,n);
   ao=mix(.74,1.,smoothstep(0.,2.0,vW.z));
  }
  if(vK>3.5&&vK<4.5)rough=.12;
+ rough=clamp(rough-(dot(c,vec3(.3,.59,.11))-.5)*.2+(ns(vW.xy*.9+vW.z*1.7)-.5)*.14,.08,.97);
  vec3 o=litPBR(c,n,vW,rough,ao);
  if(vK>3.5&&vK<4.5){
   vec3 V=normalize(vW-uCam),r=reflect(V,n);
   float fr=.18+.82*pow(1.-max(dot(-V,n),0.),3.);
-  o=mix(o,toLin(mix(uHor,uSky,clamp(r.z*1.4,0.,1.)))*(.42+.58*uDay)+toLin(uSunC)*pow(max(dot(r,uSun),0.),48.)*2.2,clamp(fr*.68,.16,.72));
+  o=mix(o,(uEnvOn>.5?min(env(r,1.),vec3(4.)):toLin(mix(uHor,uSky,clamp(r.z*1.4,0.,1.)))*(.42+.58*uDay))+toLin(uSunC)*pow(max(dot(r,uSun),0.),48.)*2.2,clamp(fr*.68,.16,.72));
  }
  if(vK>22.5)o=mix(o,toLin(vC)*(.94+.06*sin(vW.z*12.+uT*2.2))*1.35,mix(.92,.52,uDay));
  if(vK>1.5&&vK<3.5)o=mix(o,toLin(vC)*1.85,1.-uDay*.52);
@@ -326,6 +360,8 @@ export async function createLife(map,before,waterAfter,opt){
     uCam:{value:new Vector3},uSun:{value:new Vector3(0,0,1)},uSunC:{value:new Color},
     uHor:{value:new Color},uSky:{value:new Color},uAmb:{value:new Color},uWater:{value:new Color},
     uGrow:{value:1},uSh:{value:null},uShM:{value:new Matrix4},uShP:{value:new Vector3},
+    uEnv:{value:null},uEnvOn:{value:0},uRef:{value:null},uRefP:{value:new Vector3},
+    uShopN:{value:solidTex(128,128,255)},uRoofN:{value:solidTex(128,128,255)},uLandN:{value:solidTex(128,128,255)},
     uShopTex:{value:solidTex(225,218,204)},
     uRoofTex:{value:solidTex(178,108,82)},
     uLandTex:{value:solidTex(235,222,196)},
@@ -351,6 +387,7 @@ export async function createLife(map,before,waterAfter,opt){
   loadTex('/textures/shophouse_atlas.webp',u.uShopTex,false);
   loadTex('/textures/roofs_atlas.webp',u.uRoofTex,false);
   loadTex('/textures/landmarks_atlas.webp',u.uLandTex,false);
+  loadTex('/textures/shophouse_atlas_n.webp',u.uShopN);loadTex('/textures/roofs_atlas_n.webp',u.uRoofN);loadTex('/textures/landmarks_atlas_n.webp',u.uLandN);
   loadTex('/textures/bark_atlas.webp',u.uBarkTex,false);
   loadTex('/textures/foliage_broadleaf.webp',u.uLeafTex,true);
   loadTex('/textures/foliage_palm.webp',u.uPalmTex,true);
@@ -366,19 +403,20 @@ export async function createLife(map,before,waterAfter,opt){
   tri.setAttribute('position',new Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
   const RAY=`varying vec2 vN;uniform mat4 uInv;vec3 ray(){vec4 a=uInv*vec4(vN,.9,1.);vec3 p=a.xyz/a.w;return normalize(p-uCam);}`;
   const full=(f,o,pbr=false)=>{const m=new Mesh(tri,(pbr?sm:smL)(FS,RAY+f,sky,{depthTest:false,...blend,...o}));m.frustumCulled=false;return m};
-  const skyM=full(`uniform vec3 uTop;uniform float uSunOn;
+  const TROI=`uniform vec3 uTop;uniform float uSunOn;
   float fb2(vec2 p){return .62*ns(p)+.38*ns(p*2.3+7.1);}
-  void main(){
-   vec3 d=ray();if(d.z<-.012)discard;
+  vec3 troi(vec3 d){
    float z=max(d.z,0.);
    vec3 c=mix(uHor,uTop,1.-pow(1.-min(z*1.3,1.),2.4));
    float sd=max(dot(d,uSun),0.);
-   c+=uSunC*(pow(sd,6.)*.22+pow(sd,48.)*.42)*uSunOn;
+   c+=uSunC*(pow(sd,6.)*(.22+.16*uGold)+pow(sd,48.)*.42)*uSunOn;
+   // giờ vàng: dải cam hồng sát chân trời, rõ hơn về phía mặt trời
+   c=mix(c,mix(vec3(1.,.56,.34),vec3(1.,.74,.42),pow(sd,3.)),uGold*.55*pow(1.-min(z*1.8,1.),3.)*(.35+.65*sd));
    // Mây tích nhiệt đới tối ưu (giảm 70% lệnh shader so với 7 vòng fbm -> biên dịch tức thì & vẽ mượt)
    vec2 p=d.xy/(z+.18);
    float cl=fb2(p*1.15+uT*.0032);
    float m=smoothstep(.52,.72,cl),sh=smoothstep(-.05,.08,cl-fb2((p+uSun.xy*.08)*1.15+uT*.0032));
-   vec3 hi=mix(vec3(.98,.99,1.),vec3(1.,.86,.70),uGold),lo=mix(vec3(.68,.78,.88),vec3(.82,.60,.66),uGold);
+   vec3 hi=mix(vec3(.98,.99,1.),vec3(1.,.84,.64),uGold),lo=mix(vec3(.68,.78,.88),vec3(.80,.54,.58),uGold);
    vec3 cc=mix(uTop*1.45+.02,mix(lo,hi,sh),clamp(uDay+uGold*.45,0.,1.));
    c=mix(c,cc,m*smoothstep(.05,.25,z)*mix(.34,.88,uDay));
    if(uDay<.6){
@@ -389,15 +427,17 @@ export async function createLife(map,before,waterAfter,opt){
     c+=vec3(.95,.94,.86)*(smoothstep(.99955,.99968,md)+pow(max(md,0.),400.)*.18)*(1.-uDay/.6);
    }
    c=mix(c,vec3(1.,.985,.93),smoothstep(.9995,.9997,sd)*uSunOn*(1.-m*.65));
-   gl_FragColor=vec4(c,1.);
-  }`);
+   return c;
+  }`;
+  const skyM=full(TROI+`void main(){vec3 d=ray();if(d.z<-.012)discard;gl_FragColor=vec4(troi(d),1.);}`);
+  const HK=createHauKy({tri,cam,u,sky,head:F_LIGHT,troi:TROI});
   const hazeM=full(`void main(){vec3 d=ray();if(d.z>=0.)discard;float D=uCam.z/-d.z,a=fogv(D);gl_FragColor=vec4(uHor*a,a);}`);
   const shM=full(`void main(){vec3 d=ray();if(d.z>=-.004)discard;vec3 w=uCam+d*(uCam.z/-d.z);float a=(1.-shade(w))*.38*(1.-fogv(distance(w,uCam)));if(a<.004)discard;gl_FragColor=vec4(vec3(.09,.15,.26)*a,a);}`,{},true);
   shM.material.transparent=false;shM.renderOrder=-11;front.add(shM);
   hazeM.material.transparent=false;hazeM.renderOrder=-10;back.add(skyM);front.add(hazeM);
 
   // ---- Mặt nước sông Tiền chân thực tối ưu (4 lần ns thay vì 8 -> biên dịch & vẽ nhanh gấp 3 lần!)
-  const waterMat=sm(`attribute vec3 aC;varying vec3 vW,vC;void main(){vW=position;vC=aC;gl_Position=projectionMatrix*vec4(position,1.);}`,`varying vec3 vW,vC;
+  const waterMat=sm(`attribute vec3 aC;varying vec3 vW,vC;void main(){vW=position;vC=aC;gl_Position=projectionMatrix*vec4(position,1.);}`,`uniform sampler2D uRef;uniform vec3 uRefP;varying vec3 vW,vC;
   void main(){
    vec3 V=vW-uCam;float D=length(V);V/=D;float f=1./(1.+D*.0018);vec2 p=vW.xy;float t=uT;
    vec2 n1=vec2(ns(p*.12+vec2(t*.42,t*.10))-.5,ns(p*.12+vec2(9.-t*.28,t*.38))-.5);
@@ -409,7 +449,10 @@ export async function createLife(map,before,waterAfter,opt){
    vec3 riverDay=mix(silt,vC*.72,.38)*mix(vec3(1.),vec3(1.18,.84,.68),uGold);
    vec3 base=toLin(mix(uWater*.68,riverDay,uDay));
    vec3 skyRef=toLin(mix(uHor,uSky,clamp(r.z*1.7,0.,1.)))*(.42+.58*uDay);
-   vec3 c=mix(base,skyRef,clamp(fr*.76,.10,.64));
+   if(uEnvOn>.5)skyRef=min(env(normalize(vec3(r.xy,abs(r.z)+.02)),1.5),vec3(3.));
+   // ảnh gương của bờ kênh, xô lệch theo sóng
+   float kr=0.;if(uRefP.z>0.){vec2 q=gl_FragCoord.xy*uRefP.xy+N.xy*vec2(.07,.20)*(.25+.75*f)*min(1.,26./D+.25);vec4 g=texture2D(uRef,clamp(q,vec2(.002),vec2(.998)));kr=g.a*uRefP.z;skyRef=mix(skyRef,toLin(g.rgb)*.92,kr);}
+   vec3 c=mix(base,skyRef,clamp(fr*.76+kr*.16,.10,.72));
    float s=max(dot(r,uSun),0.);
    c+=toLin(uSunC)*(pow(s,140.)*3.6+pow(s,18.)*.55*uGold)*step(0.,uSun.z+.03);
    c*=1.-(1.-shade(vec3(p,.1)))*.34;
@@ -474,13 +517,15 @@ export async function createLife(map,before,waterAfter,opt){
   const cv=document.createElement('canvas');cv.width=512;cv.height=1024;const cx=cv.getContext('2d'),tex=new CanvasTexture(cv);tex.minFilter=LinearFilter;tex.magFilter=LinearFilter;tex.generateMipmaps=false;tex.flipY=false;
   const SG=G(new PlaneGeometry(1,1),32,{},smL(`attribute vec4 iP,iS;varying vec2 vU;varying vec3 vW;void main(){float c=cos(iP.w),s=sin(iP.w);vec3 r=vec3(-s,c,0.);vec3 p=iP.xyz+r*position.x*iS.x+vec3(0,0,position.y*iS.y);vW=p;vU=(vec2(position.x+.5,.5-position.y)+vec2(iS.z,iS.w))/vec2(2.,16.);gl_Position=projectionMatrix*vec4(p,1.);}`,`uniform sampler2D uTex;varying vec2 vU;varying vec3 vW;void main(){vec3 c=texture2D(uTex,vU).rgb;gl_FragColor=vec4(c*mix(1.02,.38+.62*uDay+.08*uGold,uDay),1.);}`,{...u,uTex:{value:tex}}));
   // mái che bạt trước tiệm: mặt dốc và diềm rủ, sọc hai màu, đặt dưới biển hiệu
-  const MC=G(new PlaneGeometry(1,1,1,2),96,{},smL(`attribute vec4 iP,iS;varying vec2 vU;varying vec3 vC,vW;void main(){float c=cos(iP.w),s=sin(iP.w),k=position.y>.25?0.:1.,d=position.y<-.25?1.:0.;vec3 p=iP.xyz+vec3(-s,c,0.)*position.x*iS.x+vec3(c,s,0.)*(.12+k*iS.y)+vec3(0.,0.,-.42*k-.24*d);float h=floor(iS.z*5.);vC=h<1.?vec3(.10,.36,.66):h<2.?vec3(.05,.47,.33):h<3.?vec3(.76,.16,.13):h<4.?vec3(.93,.70,.16):vec3(.07,.50,.55);vU=vec2(position.x*iS.x,d+k*.5);vW=p;gl_Position=projectionMatrix*vec4(p,1.);}`,`varying vec2 vU;varying vec3 vC,vW;void main(){vec3 c=mix(vC,vec3(.93,.92,.87),step(.5,fract(vU.x/.9)));c*=mix(.86,1.05,vU.y)*(gl_FrontFacing?1.:.62);gl_FragColor=vec4(c*mix(.34,.96,uDay),1.);}`,u));
+  const MC=G(new PlaneGeometry(1,1,1,2),96,{},smL(`attribute vec4 iP,iS;varying vec2 vU;varying vec3 vC,vW;void main(){float c=cos(iP.w),s=sin(iP.w),k=position.y>.25?0.:1.,d=position.y<-.25?1.:0.;vec3 p=iP.xyz+vec3(-s,c,0.)*position.x*iS.x+vec3(c,s,0.)*(.12+k*iS.y)+vec3(0.,0.,-.42*k-.24*d);float h=floor(iS.z*5.);vC=h<1.?vec3(.10,.36,.66):h<2.?vec3(.05,.47,.33):h<3.?vec3(.76,.16,.13):h<4.?vec3(.93,.70,.16):vec3(.07,.50,.55);vU=vec2(position.x*iS.x,d+k*.5);vW=p;gl_Position=projectionMatrix*vec4(p,1.);}`,`varying vec2 vU;varying vec3 vC,vW;void main(){vec3 c=mix(vC,vec3(.93,.92,.87),step(.5,fract(vU.x/.9)));float lot=pow(max(uSun.z,0.),.5)*uDay;c*=mix(.86,1.05,vU.y)*(gl_FrontFacing?1.:.58+.34*lot);if(!gl_FrontFacing)c+=c*vec3(.30,.18,.04)*lot;gl_FragColor=vec4(c*mix(.34,.96,uDay),1.);}`,u));
   MC.m.material.side=DoubleSide;
+  const DP=createDoPho({G,put,flush,M,smL,mat,u,blend});
+  const HT=createHat({G,put,flush,smL,u,blend,front});
   let signs=null,data=new Map,signAt=[1e9,0],slots=Array(32).fill(null);
   const sign=(i,p)=>{const x=(i%2)*256,y=(i>>1)*64,c=(CATS[p.cat]||CATS.service)[1];cx.save();cx.beginPath();cx.rect(x,y,256,64);cx.clip();cx.fillStyle=c;cx.fillRect(x,y,256,64);cx.fillStyle='#ffffff28';cx.fillRect(x,y,256,4);cx.fillStyle='#0003';cx.fillRect(x,y+60,256,4);cx.fillStyle='#fff';cx.textAlign='center';cx.textBaseline='middle';cx.font='700 22px "Be Vietnam Pro"';const w=cx.measureText(p.name).width;if(w>240){const f=Math.max(12,Math.floor(22*240/w));cx.font=`700 ${f}px "Be Vietnam Pro"`}cx.fillText(p.name,x+128,y+34,244);cx.restore()};
   function drawSigns(x,y,z){
-    if(!signs||!data.size||moving)return;if(z<16.8){SG.g.instanceCount=MC.g.instanceCount=0;signAt[0]=1e9;return}if(Math.hypot(x-signAt[0],y-signAt[1])<70)return;signAt=[x,y];
-    const near=[];for(const[k,s]of signs){const d=(s[0]-x)**2+(s[1]-y)**2;if(d<36000&&data.has(k))near.push([d,k,s])}near.sort((a,b)=>a[0]-b[0]);MC.n=0;for(const[,k,s]of near.slice(0,96)){const h=Math.abs(Math.sin(s[0]*12.9+s[1]*78.2)*43758.5)%1;if(s[4]<.5&&h<.8)put(MC,s[0],s[1],3.22,s[2],Math.max(3,s[3]+.5),1.5+h,h/.8,0)}flush(MC,false);near.length=Math.min(32,near.length);
+    if(!signs||!data.size||moving)return;if(z<16.8){SG.g.instanceCount=MC.g.instanceCount=0;DP.an();signAt[0]=1e9;return}if(Math.hypot(x-signAt[0],y-signAt[1])<70)return;signAt=[x,y];
+    const near=[];for(const[k,s]of signs){const d=(s[0]-x)**2+(s[1]-y)**2;if(d<36000&&data.has(k))near.push([d,k,s])}near.sort((a,b)=>a[0]-b[0]);MC.n=0;for(const[,k,s]of near.slice(0,96)){const h=Math.abs(Math.sin(s[0]*12.9+s[1]*78.2)*43758.5)%1;if(s[4]<.5&&h<.8)put(MC,s[0],s[1],3.22,s[2],Math.max(3,s[3]+.5),1.5+h,h/.8,0)}flush(MC,false);DP.tiem(near.slice(0,96).map(a=>a[2]),onRoad);near.length=Math.min(32,near.length);
     const want=new Set(near.map(n=>n[1]));let ch=false;slots=slots.map(s=>s&&want.has(s)?s:null);const have=new Set(slots.filter(Boolean));for(const[,k]of near)if(!have.has(k)){const i=slots.indexOf(null);slots[i]=k;sign(i,data.get(k));ch=true}
     SG.n=0;slots.forEach((k,i)=>{if(!k)return;const s=signs.get(k),w=Math.max(2.6,s[3]);put(SG,s[0]+Math.cos(s[2])*.28,s[1]+Math.sin(s[2])*.28,3.35+s[4]*1.35,s[2],w,Math.min(1.15,w/5.2),i%2,i>>1)});flush(SG,false);if(ch)tex.needsUpdate=true}
 
@@ -682,7 +727,7 @@ export async function createLife(map,before,waterAfter,opt){
   }
 
   let glow=null,lampAt=[1e9,0,0];
-  function light(x,y,zoom){if(!lamps||Math.hypot(x-lampAt[0],y-lampAt[1])<40&&Math.abs(zoom-lampAt[2])<.5)return;lampAt=[x,y,zoom];O.lamp.n=pool.n=O.sig.n=0;if(sigP&&zoom>14.6)for(let i=0;i<sigP.length;i+=7)if(Math.abs(sigP[i]-x)+Math.abs(sigP[i+1]-y)<1800)put(O.sig,sigP[i],sigP[i+1],0,sigP[i+2],zoom>17?1:1.35,sigP[i+3],0,1,[1,1,1],[1,1,1]);if(cross)cross.m.visible=zoom>15.4;if(medM)medM.m.visible=zoom>14.8;if(zoom>15.2){const r=zoom>16.2?460:640,rp=q>1?420:280;for(let i=0;i<lamps.length;i+=4){const d=Math.abs(lamps[i]-x)+Math.abs(lamps[i+1]-y);if(d<r){put(O.lamp,lamps[i],lamps[i+1],lamps[i+2],lamps[i+3],1,0,0,1,[1,1,1],[1,1,1]);if(d<rp&&pool.n<180)put(pool,lamps[i]+Math.cos(lamps[i+3])*2.6,lamps[i+1]+Math.sin(lamps[i+3])*2.6,lamps[i+2],0,7.2,0,0,1)}}}flush(O.lamp,true,true);flush(O.sig,true,true);flush(pool,false);pool.m.visible=u.uDay.value<.95&&pool.n>0}
+  function light(x,y,zoom){if(!lamps||Math.hypot(x-lampAt[0],y-lampAt[1])<40&&Math.abs(zoom-lampAt[2])<.5)return;lampAt=[x,y,zoom];O.lamp.n=pool.n=DP.chum.n=O.sig.n=0;if(sigP&&zoom>14.6)for(let i=0;i<sigP.length;i+=7)if(Math.abs(sigP[i]-x)+Math.abs(sigP[i+1]-y)<1800)put(O.sig,sigP[i],sigP[i+1],0,sigP[i+2],zoom>17?1:1.35,sigP[i+3],0,1,[1,1,1],[1,1,1]);if(cross)cross.m.visible=zoom>15.4;if(medM)medM.m.visible=zoom>14.8;if(zoom>15.2){const r=zoom>16.2?460:640,rp=q>1?420:280;for(let i=0;i<lamps.length;i+=4){const d=Math.abs(lamps[i]-x)+Math.abs(lamps[i+1]-y);if(d<r){put(O.lamp,lamps[i],lamps[i+1],lamps[i+2],lamps[i+3],1,0,0,1,[1,1,1],[1,1,1]);if(d<rp&&pool.n<180)put(pool,lamps[i]+Math.cos(lamps[i+3])*2.6,lamps[i+1]+Math.sin(lamps[i+3])*2.6,lamps[i+2],0,7.2,0,0,1),DP.den(lamps[i]+Math.cos(lamps[i+3])*1.9,lamps[i+1]+Math.sin(lamps[i+3])*1.9,lamps[i+2])}}}flush(O.lamp,true,true);flush(O.sig,true,true);flush(pool,false);flush(DP.chum,false);DP.chum.m.visible=pool.m.visible=u.uDay.value<.95&&pool.n>0}
 
   // ---- Bản đồ đổ bóng mặt trời (chỉ bật ở chất lượng Cao / GPU rời q>1 -> tiết kiệm ~8-9ms/khung hình trên GPU tích hợp Intel!)
   let rt=null,shAt=[1e9,0,0],shKey='',shT=0,moving=false;const shCam=new Camera;shCam.matrixAutoUpdate=false;
@@ -743,7 +788,7 @@ export async function createLife(map,before,waterAfter,opt){
       setTimeout(()=>{
         if(dead)return;
         const ws=new Scene;
-        for(const m of[skyM.material,hazeM.material,shM.material,waterMat,mat,hm,bm,lmMat,tm,bldMat,bldSh,objSh,wakeMat,shadeT.m.material,pool.m.material,SG.m.material,O.beacon.m.material,...RD.mats()]){
+        for(const m of[skyM.material,hazeM.material,shM.material,waterMat,mat,hm,bm,lmMat,tm,bldMat,bldSh,objSh,wakeMat,shadeT.m.material,pool.m.material,SG.m.material,O.beacon.m.material,...RD.mats(),...HK.mats(),...HT.mats()]){
           const dm=new Mesh(tri,m);dm.frustumCulled=false;ws.add(dm);
         }
         R.compileAsync(ws,cam).then(()=>{compiled=true;map.triggerRepaint()},()=>{compiled=true;map.triggerRepaint()});
@@ -768,8 +813,11 @@ export async function createLife(map,before,waterAfter,opt){
       tmpSph.center.set(l.x,l.y,12);tmpSph.radius=l.rad;l.m.visible=frustum.intersectsSphere(tmpSph);
     }
   }
+  // phản chiếu: chỉ khi thấy bờ sông gần, mức đồ hoạ thấp nhất thì bỏ qua
+  const guong=()=>{const z=map.getZoom(),C=u.uCam.value;let co=false;if(q>0&&z>16.2&&map.getPitch()>48&&(!moving||me||q>1)&&C.z<160)for(const c of bank.values())if(Math.hypot(c.x-C.x,c.y-C.y)<620&&(tmpSph.center.set(c.x,c.y,1),tmpSph.radius=200,frustum.intersectsSphere(tmpSph))){co=true;break}
+    if(!co){u.uRefP.value.z=0;return}const nhin=new Set([bGroup,O.lamp.m,O.barge.m,O.boat.m,...DP.phan,...TN.map(o=>o.m),...LM.map(o=>o.m),glbMgr.root]);for(const c of bank.values())if(c.m)nhin.add(c.m.m);HK.phan(R,front,nhin,q>1?.6:.42,1)};
   const draw=s=>{R.resetState();R.render(s,cam)};
-  const L1={id:'life-water',type:'custom',renderingMode:'3d',prerender(gl){if(!on)return;boot(gl);if(!compiled)return;shadow()},render(gl,a){if(!on)return;boot(gl);if(!compiled)return;frame(gl,a);skyM.visible=map.getPitch()>46;draw(back)}},L2={id:'life',type:'custom',renderingMode:'3d',render(gl,a){if(!on||!compiled)return;const z=map.getZoom(),pt=map.getPitch();u.uGrow.value=Math.min(1,Math.max(0,(z-13.3)/.5));bGroup.visible=bldOn&&bldOk&&z>13.3;hazeM.visible=pt>42&&z<17.2;shM.visible=u.uShP.value.x>.01&&!moving;draw(front)}};
+  const L1={id:'life-water',type:'custom',renderingMode:'3d',prerender(gl,a){if(!on)return;boot(gl);if(!compiled)return;shadow();HK.nuong(R);if(a?.defaultProjectionData){frame(gl,a);bGroup.visible=bldOn&&bldOk&&map.getZoom()>13.3;guong();HK.sau(R,front,q>1&&map.getZoom()>16.4?new Set([bGroup,glbMgr.root,...DP.phan,...TN.map(o=>o.m),...LM.map(o=>o.m)]):null)}},render(gl,a){if(!on)return;boot(gl);if(!compiled)return;frame(gl,a);skyM.visible=map.getPitch()>46;draw(back)}},L2={id:'life',type:'custom',renderingMode:'3d',render(gl,a){if(!on||!compiled)return;const z=map.getZoom(),pt=map.getPitch();u.uGrow.value=Math.min(1,Math.max(0,(z-13.3)/.5));bGroup.visible=bldOn&&bldOk&&z>13.3;hazeM.visible=pt>42&&z<17.2;shM.visible=u.uShP.value.x>.01&&!moving;draw(front);if(q>0&&z>13.5){const C=u.uCam.value;HK.quang(R,q,me,me?Math.hypot(C.x-me.x,C.y-me.y,C.z-me.z):z>16.4&&pt>58?C.z/Math.cos(Math.min(89,pt)*Math.PI/180):1e3)}}};
   const tick=n=>{
     raf=requestAnimationFrame(tick);if(!on||document.hidden){lastT=n;return}
     const dt=(n-lastT)/1e3,z=map.getZoom();
@@ -778,10 +826,11 @@ export async function createLife(map,before,waterAfter,opt){
     if(dt<minDt)return;
     lastT=n;const d=Math.min(.06,dt);
     const[x,y]=cen();
-    if(opt.still){RD.update(x,y,z,false,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
+    if(opt.still){RD.update(x,y,z,false,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);DP.ve(x,y,z,q);glbMgr.update(x,y,z,frustum);map.triggerRepaint();return}
     u.uT.value+=d;if(N&&(!moving||me||n-simT>55)){simT=n;sim(d,x,y,z)}
     // Khi đang kéo/zoom: chỉ cập nhật lưới nhà/cây/đường/đèn mỗi 360ms để dành 100% CPU+GPU cho khung hình kéo bản đồ!
-    if(!moving||me||n-bgT>360){bgT=n;RD.update(x,y,z,moving&&!me,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);glbMgr.update(x,y,z,frustum)}
+    if(!moving||me||n-bgT>360){bgT=n;RD.update(x,y,z,moving&&!me,q);banks(x,y,z);feed(x,y,z);plant(x,y,z);light(x,y,z);drawSigns(x,y,z);DP.ve(x,y,z,q);glbMgr.update(x,y,z,frustum)}
+    HT.ve(DP.xe,me,d,q,z);
     if(!moving||me)map.triggerRepaint();
     if(dt>.3){acc=cnt=bad=0;return}acc+=dt;cnt++;
     if(acc>1.6){fps=cnt/acc;acc=cnt=0;if(auto&&bldOk&&q>0&&z>14.5){const want=moving||me?24:15;bad=fps<want?bad+1:0;if(bad>2){bad=0;setQ(q-1)}}}
@@ -811,7 +860,7 @@ export async function createLife(map,before,waterAfter,opt){
     trees={xy,ts,cells:cs};
     idx=await ask('idx');idx.forEach((c,i)=>cells.push({x:c[0],y:c[1],i,st:0,m:null}));
     const g=await ask('graph');({E,P,W,RW,RH,names,lamps}=g);sigP=g.sig;for(let i=0;i<g.sigE.length;i+=3)sigs.set(g.sigE[i],[g.sigE[i+1],g.sigE[i+2]]);routes(g.zb);
-    await y0();RD.build(g);opt.onRoads?.(on);
+    await y0();RD.build(g);{const sau=()=>{if(grid)DP.dung(g,onRoad);else setTimeout(sau,300)};setTimeout(sau,300)}opt.onRoads?.(on);
     await y0();GT.solids(g.med,g.fen.f,g.rail);GT.khoi(869,253,-.06,53,43,9);
     // khối va chạm của các công trình Blender: tâm, góc, dài theo mặt trước, rộng, cao
     const KB=(x,y,a,ds)=>{for(const[u,v,l,w,h]of ds)GT.khoi(x+Math.cos(a)*u-Math.sin(a)*v,y+Math.sin(a)*u+Math.cos(a)*v,a,l,w,h)};
@@ -873,7 +922,7 @@ export async function createLife(map,before,waterAfter,opt){
       u.uAmb.value.setRGB(.16+.44*P.day,.20+.415*P.day,.30+.345*P.day);
       sky.uSunOn.value=Math.min(1,Math.max(0,(P.alt+1.4)/1.4));
       u.uPx.value=map.getPixelRatio();
-      glow&&(glow.visible=P.day<.95);pool.m.visible=P.day<.95;
+      glow&&(glow.visible=P.day<.95);pool.m.visible=DP.chum.m.visible=P.day<.95;
       glbMgr.syncSun(u);
       treeAt[0]=1e9;map.triggerRepaint();
     },
@@ -884,7 +933,7 @@ export async function createLife(map,before,waterAfter,opt){
     street(lng,lat){if(!N)return null;const[x,y]=toXY(lng,lat);let b=null;for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const e of grid.get((Math.floor(x/250)+i)*1e4+Math.floor(y/250)+j)||[]){const nm=names[E[e*7+6]];if(!nm)continue;const st=E[e*7+4];for(let k=0;k<E[e*7+5]-1;k++){const A=(st+k)*4,vx=P[A+4]-P[A],vy=P[A+5]-P[A+1],t=Math.max(0,Math.min(1,((x-P[A])*vx+(y-P[A+1])*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(P[A]+vx*t-x,P[A+1]+vy*t-y);if(!b||d<b.d)b={d,name:nm}}}return b},
     ride:{ready:()=>!!N,input,active:()=>!!me,
       start(lng,lat,cb){const[x,y]=toXY(lng,lat),b=snap(x,y);if(!b)return false;const e=b.e;me={me:true,e,k:0,s:b.s,dir:can(e,1)?1:-1,t:'moto',lane:.35,wide:1,v:0,ln:0,want:0,hold:false,yaw:0,zoom:Math.min(22.2,21.95+Math.log2(innerHeight/800)),pitch:80};at(me,e,me.s);side(me);me.x=me.sx;me.y=me.sy;me.z=me.tz;me.h=me.ch=Math.atan2(me.dy,me.dx);onRide=cb;input.gas=input.brake=input.turn=input.run=input.jump=0;setCut(true);GT.start(me);map.setMaxZoom(22.5);map.setCenterClampedToGround?.(false);return true},
-      act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},tour(l){if(me)GT.tour(me,l.map(s=>{const[x,y]=toXY(s.lng,s.lat),b=snap(x,y)||{x,y,z:0};return{ten:s.ten,loi:s.loi,x:b.x,y:b.y,z:b.z}}))},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
+      act(){if(me)GT.act(me)},work(){if(me)GT.work(me)},cho(){if(me)GT.cho(me)},dong(){GT.dong()},tour(l){if(me)GT.tour(me,l.map(s=>{const[x,y]=toXY(s.lng,s.lat),b=snap(x,y)||{x,y,z:0};return{ten:s.ten,loi:s.loi,x:b.x,y:b.y,z:b.z}}))},mini(g,s){if(me)GT.mini(me,g,s)},debug:()=>GT.debug(),
       // bật tắt tự chạy theo đường
       auto(){if(!me||me.walk)return false;if(me.free){const b=snap(me.x,me.y);if(!b)return false;at(me,b.e,b.s);me.e=b.e;me.s=b.s;me.k=0;me.dir=Math.cos(me.h)*me.dx+Math.sin(me.h)*me.dy<0?-me.dir:me.dir;if(!can(me.e,me.dir))me.dir*=-1;me.v=Math.max(0,me.v);me.want=0;me.hold=false;me.free=false}else{me.free=true;me.vx=Math.cos(me.h)*me.v;me.vy=Math.sin(me.h)*me.v}return true},
       turn(d){if(me)me.want=me.want===d?0:d},view(){if(!me)return;me.fp=!me.fp;me.yaw=0;me.fpp=83.5},

@@ -103,5 +103,5 @@ export function createGlbManager(scene, onSwap, compileObj) {
     ambL.intensity = 0.16 + 0.14 * u.uDay.value;
   }
 
-  return { update, syncSun, hasModels: () => ready, countVisible: () => [...entries.values()].filter(e => e.obj && e.obj.visible).length };
+  return { root, update, syncSun, hasModels: () => ready, countVisible: () => [...entries.values()].filter(e => e.obj && e.obj.visible).length };
 }

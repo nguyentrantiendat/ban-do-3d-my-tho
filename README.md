@@ -46,7 +46,9 @@ Super Admin là email trong biến `SUPER_ADMIN` của `wrangler.jsonc`. Đăng 
 - Địa chỉ chính: https://mytho3dmap.pages.dev (`pages/`), phần `/api` chuyển sang Worker `ban-do-3d-my-tho`. Trang chủ ở địa chỉ workers.dev cũ tự chuyển sang đây; `/api` ở đó vẫn giữ cho Apps Script. `npm run deploy` đưa cả hai lên.
 
 ## Game Unity và mô hình Blender
-- Game chở khách ở `/game/`: dự án Unity trong `unity/` (Unity 6), bản đã dựng nằm trong `public/game/`.
+- Game chở khách nằm ngay trong bản đồ: vào Dạo phố rồi bấm G, hoặc mở `/#cho-khach` (`web/gta.js`, phần "ca chở khách"). Địa chỉ `/game/` chuyển về đây. Bản Unity cũ còn ở `/game/unity.html`, mã nguồn trong `unity/`.
+- Ánh sáng và hiệu ứng: `web/hau-ky.js` (HDRI nướng từ bầu trời đang vẽ, phản chiếu mặt nước, quầng sáng, tia nắng, xóa phông, nhòe chuyển động, bóng khe), `web/hat.js` (bụi, khói), `web/do-pho.js` (cột điện, dây võng, vết mặt đường, đồ đạc). Mức đồ họa Thấp bỏ hầu hết hiệu ứng, Cao bật đủ. Vị trí cột điện và đồ đạc là ước lượng theo mạng đường.
+- Normal map tạo bằng `python3 tools/anh/phap_tuyen.py`.
 - Dựng lại sau khi sửa đường, nhà hoặc công trình: `node tools/unity/xuat_khu_pho.mjs`, rồi `sh unity/anh.sh Dung.TatCa && sh tools/unity/dua_len_web.sh`.
 - `tools/unity/pho_that.mjs`: bề rộng đường, lề và vật liệu từng phố, ước lượng bằng mắt từ Street View (2019–2025). Bước xuất ghi ra `public/data/pho_that.json` để bản đồ chính dùng chung. Lề cao 15 cm là ước lượng (`tools/unity/via_he.mjs`).
 - Ảnh vân bề mặt của game (`unity/Assets/Anh`, `Sinh`, `DuLieu`) không nằm trong kho mã, nên máy khác chưa dựng lại được game nếu thiếu các thư mục này.

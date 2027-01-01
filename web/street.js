@@ -31,7 +31,13 @@ void main(){
 // Không đặt discard trong fragment shader để giữ nguyên Early-Z; dùng uniform uRough để dùng chung ĐÚNG 2 chương trình WebGL (không biên dịch lại 16 shader!)
 const F=`uniform sampler2D uMap;uniform float uRough,uXanh;varying vec3 vW,vN,vC;varying vec2 vUv;varying float vX;
 // uXanh: 1 sơn thân xe, 2 áo và nón tài xế, màu xanh ngọc của hãng xe điện
-void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;if(uXanh>.5){float l=dot(c,vec3(.3,.59,.11)),k=uXanh<1.5?smoothstep(.3,.55,l):max(smoothstep(.86,.9,vX)*(1.-smoothstep(1.40,1.43,vX)),smoothstep(1.60,1.63,vX));c=mix(c,vec3(.0,.72,.69)*(.72+.34*l),k);}vec3 o=tone(litPBR(c,normalize(vN),vW,uRough,1.));gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
+void main(){vec3 c=texture2D(uMap,vUv).rgb*vC;if(uXanh>.5){float l=dot(c,vec3(.3,.59,.11)),k=uXanh<1.5?smoothstep(.3,.55,l):max(smoothstep(.86,.9,vX)*(1.-smoothstep(1.40,1.43,vX)),smoothstep(1.60,1.63,vX));c=mix(c,vec3(.0,.72,.69)*(.72+.34*l),k);}vec3 m=normalize(vN),o=litPBR(c,m,vW,uRough,1.);
+#ifdef PERSON
+ o+=sss(c,m,vW,vec3(1.,.42,.26),.6);
+#else
+ {vec3 V=normalize(vW-uCam);o+=env(reflect(V,m),2.)*uEnvOn*(.03+.35*pow(1.-max(dot(-V,m),0.),4.));}
+#endif
+ o=tone(o);gl_FragColor=vec4(mix(o,uHor,fogv(distance(vW,uCam))),1.);}`;
 
 function weld(pos){const m=new Map,id=new Float32Array(pos.count),rep=[];for(let i=0;i<pos.count;i++){const k=`${pos.getX(i).toFixed(3)},${pos.getY(i).toFixed(3)},${pos.getZ(i).toFixed(3)}`;let j=m.get(k);if(j===undefined){j=rep.length;m.set(k,j);rep.push(i)}id[i]=j}return{id,rep}}
 function normals(P,I,id,n){const N=new Float32Array(n*3);for(let t=0;t<I.length;t+=3){const a=id[I[t]]*3,b=id[I[t+1]]*3,c=id[I[t+2]]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;for(const k of[a,b,c]){N[k]+=x;N[k+1]+=y;N[k+2]+=z}}
@@ -113,8 +119,8 @@ export function createStreet(scene,vHead,fHead,uniforms,small,blank,redraw,compi
       else if(!o.pose&&o.ph!==o.ph0){const t=((o.ph/6.2832)%1+1)%1*DI;a=t|0;m=t-a;b=(a+1)%DI}o.ph0=o.ph;
       put(s,o.x,o.y,o.z,o.h,sc,a,b,m,0,up,0,o.vis);
       if(!kid&&!o.me&&q>1&&fr(r,97)<.10&&o.pose!==5&&!o.onr)pet(PETS[fr(r,31)*PETS.length|0],o.x-Math.cos(o.h)*.95*sc,o.y-Math.sin(o.h)*.95*sc,o.z,o.h,sc,o.ph,o.vis);return true},
-    moto(o,sc,two){const me=o.me;if(!me&&(!active||dist(o.x,o.y,o.z)/sc>gan(o,rB)))return false;const r=o.mk??=Math.random(),b=get(o.xanh?'xe/click+x':'xe/'+XE[r*(q>1?XE.length:2)|0],me||o.xanh),k=o.xanh?'nguoi/trai-hoodie+x':me?'nguoi/trai-hoodie':who(fr(r,57)),k2=who(fr(r,113));
-      if(!b||!o.empty&&!get(k,me)||two&&!get(k2))return false;bikes++;const v=me?1:o.vis;put(b,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,o.ln,v);if(!o.empty)rider(k,b,o.x,o.y,o.z,o.h,sc,o.ln,v,0);if(two)rider(k2,b,o.x,o.y,o.z,o.h,sc,o.ln,v,.36);return true},
+    moto(o,sc,two){const me=o.me;if(!me&&(!active||dist(o.x,o.y,o.z)/sc>gan(o,rB)))return false;const r=o.mk??=Math.random(),b=get(o.xanh?'xe/click+x':'xe/'+XE[r*(q>1?XE.length:2)|0],me||o.xanh),k=o.xanh?'nguoi/trai-hoodie+x':me?'nguoi/trai-hoodie':who(fr(r,57)),k2=who(o.khach??fr(r,113));
+      if(!b||!o.empty&&!get(k,me)||two&&!get(k2)&&!me)return false;bikes++;const v=me?1:o.vis;put(b,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,o.ln,v);if(!o.empty)rider(k,b,o.x,o.y,o.z,o.h,sc,o.ln,v,0);if(two)rider(k2,b,o.x,o.y,o.z,o.h,sc,o.ln,v,.36);return true},
     car(o,sc){const l=OTO[o.t];if(!l?.length||!active||dist(o.x,o.y,o.z)/sc>gan(o,rB*1.3))return false;const s=get(o.xanh?'oto/hrv+x':'oto/'+l[(o.mk??=Math.random())*l.length|0][0],o.xanh);if(!s)return false;bikes++;put(s,o.x,o.y,o.z,o.h,sc,0,0,0,0,0,0,o.vis);return true},
     park(list,sc){if(!active||q<2)return;for(let i=0;i<list.length;i++){const p=list[i];if(!p.b||(p.x|0)%4||dist(p.x,p.y,0)/sc>rP)continue;pet(PETS[Math.abs(p.y|0)%PETS.length],p.x+Math.cos(p.a)*.9,p.y+Math.sin(p.a)*.9,0,p.a+1,sc,0,1)}},
     end(){for(const s of sets.values()){if(!s)continue;s.m.visible=s.ok&&s.n>0;s.g.instanceCount=s.n;if(s.n&&s.ok)for(const k of['iA','iB','iC']){const a=s.g.attributes[k];a.clearUpdateRanges();a.addUpdateRange(0,s.n*4);a.needsUpdate=true}}},
