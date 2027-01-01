@@ -2,7 +2,7 @@
 // cùng dãy nhà và nhà lồng bờ kênh Bảo Định còn thiếu trong dữ liệu nhà.
 const BAT=[['#2f8a6a','#e9ece6'],['#2d62a8','#eef0ee'],['#c23b34','#efe9df'],['#d8b23c','#f0e6c8'],['#8a9096','#c9cbc8'],['#3f9a86','#3f9a86'],['#dcdcd4','#c8c8c0'],['#2f5f9e','#2f5f9e']],DU=['#2f62c4','#3a72cf','#c9382f','#e8e4da','#d9a53a','#2f8f74','#7a3fa0'],THUNG=['#d23a2e','#e0b02c','#2f6fc0','#3b9a55','#e8e6df','#c9824a'],HANG=['#5f9a3c','#d8582e','#e2b84a','#8c2f4a','#d9cfae','#77a83f'];
 const bac=(m,t=.34,d=.84)=>{const c=[1,3,5].map(i=>parseInt(m.slice(i,i+2),16)/255),l=c[0]*.3+c[1]*.59+c[2]*.11;return c.map((v,i)=>(v+(l*[1.04,1,.94][i]-v)*t)*d)};
-export function dungPho({M,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha,bien,dat,vat,day}){
+export function dungPho({M,caoHe,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha,bien,dat,vat,day}){
   let sd=7;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647},chon=a=>a[Math.floor(R()*a.length)];
   const k=M.kit(),kd=M.kit(),thanh=[],va=[],xe=[],{C,chan,phap}=that,nut=[];for(let i=0;i<g.N.length;i+=2)if(trong(g.N[i],g.N[i+1]))nut.push([g.N[i],g.N[i+1],0]);
   for(const d of C)if(d.K&&d.c<8)for(const[v]of[[d.a],[d.b]]){const n=nut.find(q=>q[0]===g.N[v*2]&&q[1]===g.N[v*2+1]);if(n)n[2]=Math.max(n[2],d.w/2)}
@@ -22,10 +22,10 @@ export function dungPho({M,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha,bien,dat,vat
     for(let i=0;i<n;i++)for(const u of[.15,.38,.62,.86]){if(R()<.18)continue;const q=ho(u,(i+.5)/n);sap(q[0],q[1],1.5708,false)}
     for(const v of[0,1])for(let j=0;j<8;j++)if(R()<.7){const a=ho(j/8,v),b=ho((j+1)/8,v),c=j%2?[.9,.9,.88]:[.18,.34,.66];k.quad([...a,2.1],[...b,2.1],[...b,3.9],[...a,3.9],c)}}
   // sạp: bàn, thùng hàng, ghế nhựa đỏ, có thể kèm dù
-  function sap(x,y,a,du=true){const c=Math.cos(a),s=Math.sin(a),T=(u,v)=>[x+c*u-s*v,y+s*u+c*v],hop1=(u,v,z,lx,ly,lz,m)=>{const e=Math.abs(c)>.7;const q=T(u,v);k.box(q[0],q[1],z,e?lx:ly,e?ly:lx,lz,typeof m==='string'?bac(m):m)};
-    hop1(0,0,.62,1.5,.8,.06,'#9aa0a0');for(const u of[-.6,.6])hop1(u,0,.3,.06,.6,.6,'#6a6f70');for(let i=0;i<4;i++){const u=-.55+i*.37;hop1(u,0,.74,.33,.62,.2,chon(THUNG));const q=T(u,0);k.ball(q[0],q[1],.84,.16,.27,.07,bac(chon(HANG),.3,.8),0,1,.2)}
+  function sap(x,y,a,du=true){const D=caoHe(x,y),c=Math.cos(a),s=Math.sin(a),T=(u,v)=>[x+c*u-s*v,y+s*u+c*v],hop1=(u,v,z,lx,ly,lz,m)=>{const e=Math.abs(c)>.7;const q=T(u,v);k.box(q[0],q[1],z+D,e?lx:ly,e?ly:lx,lz,typeof m==='string'?bac(m):m)};
+    hop1(0,0,.62,1.5,.8,.06,'#9aa0a0');for(const u of[-.6,.6])hop1(u,0,.3,.06,.6,.6,'#6a6f70');for(let i=0;i<4;i++){const u=-.55+i*.37;hop1(u,0,.74,.33,.62,.2,chon(THUNG));const q=T(u,0);k.ball(q[0],q[1],.84+D,.16,.27,.07,bac(chon(HANG),.3,.8),0,1,.2)}
     if(R()<.6)hop1(-.5,.75,.2,.5,.4,.36,chon(THUNG));if(R()<.5)hop1(.5,.8,.22,.3,.3,.42,'#cf2f28');thanh.push([x,y,.62]);
-    if(du){const q=T(0,.1),z=2.25,r=1.25+R()*.25,m=chon(DU),m2=R()<.4?'#ece8de':m;k.cone(q[0],q[1],0,.03,2.5,'#c9ccca',5,.03);for(let i=0;i<8;i++){const A=i/8*6.2832+.2,B=(i+1)/8*6.2832+.2,h=i%2?m2:m,cc=bac(h),p=t=>[q[0]+Math.cos(t)*r,q[1]+Math.sin(t)*r,z],e=t=>[q[0]+Math.cos(t)*r,q[1]+Math.sin(t)*r,z-.16];k.tri(p(A),p(B),[q[0],q[1],z+.5],cc);k.quad(e(A),e(B),p(B),p(A),cc)}}}
+    if(du){const q=T(0,.1),z=2.25+D,r=1.25+R()*.25,m=chon(DU),m2=R()<.4?'#ece8de':m;k.cone(q[0],q[1],D,.03,2.5,'#c9ccca',5,.03);for(let i=0;i<8;i++){const A=i/8*6.2832+.2,B=(i+1)/8*6.2832+.2,h=i%2?m2:m,cc=bac(h),p=t=>[q[0]+Math.cos(t)*r,q[1]+Math.sin(t)*r,z],e=t=>[q[0]+Math.cos(t)*r,q[1]+Math.sin(t)*r,z-.16];k.tri(p(A),p(B),[q[0],q[1],z+.5],cc);k.quad(e(A),e(B),p(B),p(A),cc)}}}
 
   // ---- mái che và biển hiệu trước từng căn nhìn ra đường
   const bc=m=>bac(m,.4,.82);let soChe=0,soBien=0;

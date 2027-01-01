@@ -1,7 +1,7 @@
 // Cắt khu chợ Mỹ Tho, kênh Bảo Định, Cầu Quay từ dữ liệu bản đồ thành khối 3D cho game Unity.
 // Chạy: node tools/unity/xuat_khu_pho.mjs  (ghi vào unity/Assets/DuLieu và public/game/khu.json)
 import * as esbuild from 'esbuild';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createRequire} from 'node:module';import {pathToFileURL} from 'node:url';
-import {canhDuong,PHO} from './pho_that.mjs';import {dungPho} from './dung_pho.mjs';
+import {canhDuong,PHO} from './pho_that.mjs';import {dungPho} from './dung_pho.mjs';import {dungHe} from './via_he.mjs';
 const cdt2d=createRequire(import.meta.url)('cdt2d');
 const CHOI=[650,1170,-70,450],XEM=[CHOI[0]-170,CHOI[1]+170,CHOI[2]-170,CHOI[3]+170],O=130;
 const trong=(x,y,b=XEM)=>x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3];
@@ -9,7 +9,7 @@ const trong=(x,y,b=XEM)=>x>=b[0]&&x<=b[1]&&y>=b[2]&&y<=b[3];
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'khu-'));
 fs.writeFileSync('web/.xuat-tam.js',`export * as M from './models.js';export {LANDMARKS,fences} from './landmarks.js';export {rail} from './shore.js';import './life-worker.js';`);
 try{await esbuild.build({entryPoints:['web/.xuat-tam.js'],bundle:true,format:'esm',platform:'node',outfile:tmp+'/k.mjs',plugins:[{name:'ex',setup(b){b.onLoad({filter:/life-worker\.js$/},a=>({contents:fs.readFileSync(a.path,'utf8')+'\nglobalThis.BO_NHA=EX;',loader:'js'}))}}],define:{__V__:'"x"'},logLevel:'error'})}finally{fs.rmSync('web/.xuat-tam.js')}
-globalThis.fetch=async u=>{const b=fs.readFileSync('public'+u.split('?')[0]);return{ok:true,json:async()=>JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}};
+globalThis.fetch=async u=>{if(u.includes('pho_that'))return{ok:true,json:async()=>({n:{},e:{},b:[]})};const b=fs.readFileSync('public'+u.split('?')[0]);return{ok:true,json:async()=>JSON.parse(b),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}};
 globalThis.onmessage=null;const cho=new Map;let so=0;globalThis.postMessage=m=>{const[a,b]=cho.get(m.id);m.error?b(Error(m.error)):a(m.r)};
 const {M,LANDMARKS,fences,rail}=await import(pathToFileURL(tmp+'/k.mjs'));
 const hoi=(op,n)=>new Promise((a,b)=>{cho.set(++so,[a,b]);globalThis.onmessage({data:{id:so,op,n}})});
@@ -27,6 +27,12 @@ const CHO=(()=>{const C=Math.cos(-.06),S=Math.sin(-.06);return[[-26.5,-21.5],[26
 const that=canhDuong(g,[...nhaDs,CHO],laNuoc,(x,y)=>trong(x,y));
 if(process.env.SO){fs.writeFileSync(process.env.SO,JSON.stringify({nha:nhaDs,cho:CHO,nuoc:nuoc.map(p=>p[0]).filter(r=>r.some(q=>trong(...q))),c:that.C.filter(d=>d.K).map(d=>({t:d.ten,c:d.c,w:d.w,he:d.he,p:d.p,cu:d.cu})),bo:[...that.bo]}));process.exit(0)}
 const boNha=new Set([...that.bo].filter(a=>a[1]>3).map(a=>a[0]));for(const i of boNha)if(nhaDs[i]){const p=nhaDs[i],x=p.reduce((s,q)=>s+q[0],0)/p.length,y=p.reduce((s,q)=>s+q[1],0)/p.length;BO_NHA.push([x-.06,x+.06,y-.06,y+.06])}
+// số liệu đường thật cho bản đồ web: tim đường đã canh, bề rộng, vỉa hè, chất liệu (đơn vị như graph.json)
+{const CV=40075016.686*Math.cos(10.355*Math.PI/180),my=la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2,lo=x=>Math.round((.36+x/CV*360)*1e6),la=y=>Math.round((Math.atan(Math.sinh(Math.PI*(1-2*(my(10.355)-y/CV))))*180/Math.PI-10)*1e6),n={},e={},GA=.06;
+  const gon=p=>{const r=[p[0]];for(let i=1;i<p.length-1;i++){const a=r[r.length-1],b=p[i],c=p[i+1],l=Math.hypot(c[0]-a[0],c[1]-a[1])||1;if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))/l>GA||l>45)r.push(b)}r.push(p[p.length-1]);return r};
+  for(const d of that.C){if(!d.p.length)continue;const doi=d.p.length!==d.cu.length||d.p.some((q,k)=>Math.hypot(q[0]-d.cu[k][0],q[1]-d.cu[k][1])>.05);if(!d.K&&!doi)continue;const p=gon(d.p);for(const[v,q]of[[d.a,d.p[0]],[d.b,d.p[d.p.length-1]]])n[v]=[lo(q[0]),la(q[1])];e[d.e]=[d.K?Math.round(d.w*10):0,Math.round(d.he*10),d.K?d.K.mat+(d.K.bt?4:0)+(d.K.vach?8:0):0,...p.slice(1,-1).flatMap(q=>[lo(q[0]),la(q[1])])]}
+  const b=[...boNha].map(i=>nhaDs[i]).filter(Boolean).map(p=>['0','1'].map(k=>Math.round(p.reduce((s,q)=>s+q[+k],0)/p.length*10)/10));
+  fs.writeFileSync('public/data/pho_that.json',JSON.stringify({n,e,b}));console.log('đường thật cho bản đồ',Object.keys(e).length,'nhà bỏ',b.length)}
 const denCu=g.lamps.slice(),RW=e=>that.C[e].w,RH=e=>that.C[e].K?that.C[e].he:0;
 for(let i=0;i<g.lamps.length;i+=4){const m=that.doi(g.lamps[i],g.lamps[i+1]);if(m.q>14||m.d.K.giu)continue;const n=that.phap(m.d.p,m.k),c=m.d.cu[m.k],s=(g.lamps[i]-c[0])*n[0]+(g.lamps[i+1]-c[1])*n[1]>0?1:-1,t=(g.lamps[i]-c[0])*n[1]-(g.lamps[i+1]-c[1])*n[0],o=m.d.w/2+.45;g.lamps[i]=m.d.p[m.k][0]+n[0]*o*s+n[1]*t;g.lamps[i+1]=m.d.p[m.k][1]+n[1]*o*s-n[0]*t}
 for(let i=0;i<g.sig.length;i+=7){const m=that.doi(g.sig[i],g.sig[i+1]);if(m.q<20){g.sig[i]+=m.dx;g.sig[i+1]+=m.dy;if((m.d.c<6))g.sig[i+4]=m.d.w}}
@@ -55,7 +61,9 @@ for(const[ten,f,x,y,a]of LANDMARKS)if(ten!=='choMyTho'&&trong(x,y)){const o=f();
 const rao=[];{const k=M.kit();for(let e=0;e<g.E.length/7;e++){if(g.E[e*7+2]>8)continue;const st=g.E[e*7+4],ct=g.E[e*7+5],w=RW(e)/2+.6;for(let j=0;j<ct-1;j++){const A=(st+j)*4,a=[g.P[A],g.P[A+1]],b=[g.P[A+4],g.P[A+5]];if(trong(...a,CHOI)===trong(...b,CHOI))continue;let t0=0,t1=1;for(let n=0;n<20;n++){const t=(t0+t1)/2,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;trong(x,y,CHOI)===trong(...a,CHOI)?t0=t:t1=t}const x=a[0]+(b[0]-a[0])*t0,y=a[1]+(b[1]-a[1])*t0,l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=-(b[1]-a[1])/l,v=(b[0]-a[0])/l,n=Math.max(2,Math.round(w*2/.8));
   for(let i=0;i<n;i++)for(const z of[.55,1]){const s0=-w+i/n*2*w,s1=s0+2*w/n,c=i%2?[.95,.94,.9]:[.86,.2,.16];for(const o of[-.05,.05])k.quad([x+u*s0+v*o,y+v*s0-u*o,z-.14],[x+u*s1+v*o,y+v*s1-u*o,z-.14],[x+u*s1+v*o,y+v*s1-u*o,z+.14],[x+u*s0+v*o,y+v*s0-u*o,z+.14],c)}
   for(const s of[-w,w])k.box(x+u*s,y+v*s,.6,.14,.14,1.2,'#5b6468');rao.push([x+u*-w,y+v*-w,x+u*w,y+v*w])}}dat(vat,k.done(),0,0,0,0)}
-const pho=dungPho({M,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha:lo('nha_moi'),bien:lo('bien'),day:lo('day'),dat,vat});
+// ---- vỉa hè nhô cao, cắt theo lòng đường để có bó vỉa thật
+const he=dungHe({M,that,g,RW,RH,trong,CHOI,laNuoc});dat(vat,he.da,0,0,0,0);he.mat(lo('viahe'));console.log('vỉa hè',he.so);
+const pho=dungPho({M,caoHe:he.cao,that,nhaDs,boNha,g,laNuoc,trong,CHOI,nha:lo('nha_moi'),bien:lo('bien'),day:lo('day'),dat,vat});
 vat.xong();
 const tb=fs.readFileSync('public/data/trees.bin'),nt=tb.length/6,thanh=[];for(let i=0;i<nt;i++){const x=tb.readInt16LE(i*4)/2,y=tb.readInt16LE(i*4+2)/2,t=tb[nt*4+i*2],s=tb[nt*4+i*2+1]/100;if(!s||!trong(x,y)||pho.trenDuong(x,y,.3))continue;dat(cay,M.tree(t,!trong(x,y,CHOI)),x,y,0,i*1.7%6.28,s);thanh.push([x,y,.25*s])}
 pho.cay(cay,thanh);
@@ -64,14 +72,13 @@ cay.xong();
 // ---- mặt đường và vỉa hè (theo web/roads.js)
 const {E,P,W,N,own}=g,ne=E.length/7,div=new Set(own),deg=new Uint8Array(N.length/2),wid=new Float32Array(N.length/2),wa=new Float32Array(N.length/2),hn=new Float32Array(N.length/2).fill(9),mn=new Float32Array(N.length/2),bn=new Uint8Array(N.length/2).fill(1),zz=new Float32Array(N.length/2);
 for(let e=0;e<ne;e++){const c=E[e*7+2],st=E[e*7+4],ct=E[e*7+5];for(const[v,z]of[[E[e*7],P[st*4+2]],[E[e*7+1],P[(st+ct-1)*4+2]]]){const w=RW(e)/2,he=RH(e),K=that.C[e].K;if(c<8)deg[v]++;if(w>wid[v]&&c<10)wid[v]=w;if(c<8&&w>wa[v])wa[v]=w;if(he>0){hn[v]=Math.min(hn[v],he);mn[v]=K.mat}else if(c<7)hn[v]=Math.min(hn[v],.01);if(c<8&&!K?.bt)bn[v]=0;zz[v]=z}}
-for(const walk of[true,false]){const l=lo(walk?'viahe':'duong');
+{const walk=false,l=lo('duong');
   const cao=(z,c)=>z+(z>.3?.07:walk?.02:.035+(8-Math.min(8,c))*.0025),D=(x,y,z,c,r,q)=>[x,y,cao(z,c),...r,...q,1,1,1,1];
   for(let d=0;d<deg.length;d++){if(!(walk?wa[d]&&hn[d]<9&&hn[d]>.1:wid[d])||zz[d]>.05||!trong(N[d*2],N[d*2+1]))continue;const h=walk?wa[d]:wid[d],o=walk?h+hn[d]:h,cl=wa[d]?(bn[d]?8:4):8,x=N[d*2],y=N[d*2+1],q=[cl+.2,walk?mn[d]:1,0,0],m=D(x,y,zz[d],cl-.5,[0,0,walk?h:h+2,0],q),R=k=>{const a=k/16*6.28319;return D(x+Math.cos(a)*o,y+Math.sin(a)*o,zz[d],cl-.5,walk?[o,a*o,h,0]:[0,0,h+2,0],q)};for(let k=0;k<16;k++){const t=[m,R(k),R(k+1)];l.them(t,t)}}
   for(let e=0;e<ne;e++){if(E[e*7+5]<2)continue;const c=E[e*7+2],f=E[e*7+3],st=E[e*7+4],ct=E[e*7+5],h=RW(e)/2,K=that.C[e].K,he=RH(e),L=P[(st+ct-1)*4+3];let hi=false,gan=false;for(let k=0;k<ct;k++){if(P[(st+k)*4+2]>.3)hi=true;if(trong(P[(st+k)*4],P[(st+k)*4+1]))gan=true}if(!gan||walk&&(hi||!he))continue;
     const one=(f&24)!==24&&c<6,half=one&&div.has(e),out=f&8?1:-1,j=k=>{const w=E[e*7+k];return deg[w]>2?wa[w]+1.6:0},cv=!K?c:K.bt?8:K.vach?Math.min(c,4):6,rn=e*.6180339%1,q=[cv+rn*(cv===6?.42:.98),walk?K.mat:one&&!PHO[that.C[e].ten]?1:0,j(0),j(1)],hl=walk?h+(half&&out>0?.3:he):h,hr=walk?h+(half&&out<0?.3:he):h;let tr=null;
     for(let k=0;k<ct;k++){const p=(st+k)*4,A=(st+Math.max(0,k-1))*4,B=(st+Math.min(ct-1,k+1))*4;let dx=P[B]-P[A],dy=P[B+1]-P[A+1];const s=Math.hypot(dx,dy)||1;dx/=s;dy/=s;let mt=1;if(k&&k<ct-1){const ux=P[B]-P[p],uy=P[B+1]-P[p+1],ul=Math.hypot(ux,uy)||1;mt=Math.min(1.6,1/Math.max(.5,(ux*dx+uy*dy)/ul))}
       const a=D(P[p]-dy*hl*mt,P[p+1]+dx*hl*mt,P[p+2],c,[hl,P[p+3],h,L],q),b=D(P[p]+dy*hr*mt,P[p+1]-dx*hr*mt,P[p+2],c,[-hr,P[p+3],h,L],q);if(tr){let t=[tr[0],tr[1],a];l.them(t,t);t=[tr[1],b,a];l.them(t,t)}tr=[a,b]}}
-  if(walk)for(const p of g.pave)for(let i=0;i+7<p.length;i+=4){const Q=(i,o,z)=>D(p[i]+p[i+2]*o,p[i+1]+p[i+3]*o,-.004,9,[z+.3,i/2,0,0],[0,1,0,0]);let t=[Q(i,-.4,.24),Q(i,9,9.6),Q(i+4,-.4,.24)];l.them(t,t);t=[Q(i,9,9.6),Q(i+4,9,9.6),Q(i+4,-.4,.24)];l.them(t,t)}
   l.xong()}
 
 // ---- đất, bờ kè, mặt nước: chia tam giác theo bờ nước thật
@@ -105,7 +112,7 @@ const hut=(ten,x,y,ten2)=>{let m=null;for(const d of duong)if(d.c<7&&(!ten2||d.t
 {const t={};for(const d of duong)if(d.t)for(let i=0;i<d.p.length;i+=2)if(trong(d.p[i],d.p[i+1],CHOI))(t[d.t]??=[]).push(Math.round(d.p[i])+','+Math.round(d.p[i+1]));if(process.env.DS)for(const k in t)console.log(k,t[k].filter((x,i)=>i%Math.ceil(t[k].length/8)===0).join(' '))}
 const diem=[hut('Cổng chợ Mỹ Tho',905,235,'Trưng Trắc'),hut('Chân Cầu Quay',884,97),hut('Bờ kênh Trưng Trắc',905,330,'Trưng Trắc'),hut('Đường Nguyễn Huệ',800,280,'Nguyễn Huệ'),hut('Đường Lê Lợi',744,300,'Lê Lợi'),hut('Bên kia Cầu Quay',1010,90),hut('Đường Đinh Bộ Lĩnh',1120,90,'Đinh Bộ Lĩnh'),hut('Đường Phan Thanh Giản',1000,290,'Phan Thanh Giản'),hut('Đường Trịnh Hoài Đức',1076,140,'Trịnh Hoài Đức'),hut('Đường Thủ Khoa Huân',800,102,'Thủ Khoa Huân')];
 const gon=a=>a.flat().map(f1);
-fs.writeFileSync('unity/Assets/DuLieu/khu.json',JSON.stringify({va:gon(va),than:gon(thanh.filter(t=>trong(t[0],t[1],CHOI))),diem,duong,choi:CHOI,do:gon(pho.do)}));
+fs.writeFileSync('unity/Assets/DuLieu/khu.json',JSON.stringify({va:gon(va),than:gon(thanh.filter(t=>trong(t[0],t[1],CHOI))),diem,duong,choi:CHOI,he:he.bit,do:gon(pho.do.map(q=>[...q,he.cao(q[0],q[1])]))}));
 fs.mkdirSync('public/game',{recursive:true});
 fs.writeFileSync('public/game/khu.json',JSON.stringify({choi:CHOI,diem:diem.map(({ten,x,y})=>({ten,x,y})),duong:duong.map(({a,b,w,p,t,c,f})=>({a,b,w,p:p.map(v=>Math.round(v*10)/10),t,c,f})),nuoc:nuoc.map(p=>p[0]).filter(r=>r.some(q=>trong(...q))).map(r=>r.filter((q,i)=>trong(q[0],q[1],[XEM[0]-900,XEM[1]+900,XEM[2]-900,XEM[3]+900])).flat().map(Math.round))}));
 // ---- ghi tệp khối

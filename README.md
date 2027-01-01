@@ -44,3 +44,10 @@ Super Admin là email trong biến `SUPER_ADMIN` của `wrangler.jsonc`. Đăng 
 - Tượng đài, chùa, nhà thờ: `web/landmarks.js`, dựng khối theo hình dáng thật; vị trí từ OpenStreetMap và Overture.
 - Đèn giao thông: 5 nút có trong OpenStreetMap, các nút lớn còn lại suy ra từ cấp đường (`web/life-worker.js`). Người, xe, ghe là mô phỏng.
 - Địa chỉ chính: https://mytho3dmap.pages.dev (`pages/`), phần `/api` chuyển sang Worker `ban-do-3d-my-tho`. Trang chủ ở địa chỉ workers.dev cũ tự chuyển sang đây; `/api` ở đó vẫn giữ cho Apps Script. `npm run deploy` đưa cả hai lên.
+
+## Game Unity và mô hình Blender
+- Game chở khách ở `/game/`: dự án Unity trong `unity/` (Unity 6), bản đã dựng nằm trong `public/game/`.
+- Dựng lại sau khi sửa đường, nhà hoặc công trình: `node tools/unity/xuat_khu_pho.mjs`, rồi `sh unity/anh.sh Dung.TatCa && sh tools/unity/dua_len_web.sh`.
+- `tools/unity/pho_that.mjs`: bề rộng đường, lề và vật liệu từng phố, ước lượng bằng mắt từ Street View (2019–2025). Bước xuất ghi ra `public/data/pho_that.json` để bản đồ chính dùng chung. Lề cao 15 cm là ước lượng (`tools/unity/via_he.mjs`).
+- Ảnh vân bề mặt của game (`unity/Assets/Anh`, `Sinh`, `DuLieu`) không nằm trong kho mã, nên máy khác chưa dựng lại được game nếu thiếu các thư mục này.
+- Chợ Mỹ Tho: `tools/blender/cho_my_tho.py`, xuất ra `public/models/`.

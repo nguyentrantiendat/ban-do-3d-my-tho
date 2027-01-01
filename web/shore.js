@@ -1,11 +1,11 @@
 // Lan can bờ sông: đi theo đường bờ nước thật, chỉ dựng nơi có đường chạy gần, chừa chỗ cầu và đường băng qua.
 // rails() chạy ở luồng riêng, trả về [x,y,...] theo dm (cùng kiểu với hàng rào), rail() dựng hình một đoạn.
 const STEP=2,OFF=.55;
-export function rails(water,{E,P,W}){
+export function rails(water,{E,P,RW}){
   const C=20,H=new Map;
-  for(let e=0;e<E.length/7;e++){const c=E[e*7+2],st=E[e*7+4];if(c>12)continue;for(let k=0;k<E[e*7+5]-1;k++){const a=(st+k)*4,b=a+4;for(let i=Math.floor((Math.min(P[a],P[b])-18)/C);i<=Math.floor((Math.max(P[a],P[b])+18)/C);i++)for(let j=Math.floor((Math.min(P[a+1],P[b+1])-18)/C);j<=Math.floor((Math.max(P[a+1],P[b+1])+18)/C);j++){const q=i*1e5+j;(H.get(q)??H.set(q,[]).get(q)).push(a,c)}}}
+  for(let e=0;e<E.length/7;e++){const c=E[e*7+2],st=E[e*7+4];if(c>12)continue;for(let k=0;k<E[e*7+5]-1;k++){const a=(st+k)*4,b=a+4;for(let i=Math.floor((Math.min(P[a],P[b])-18)/C);i<=Math.floor((Math.max(P[a],P[b])+18)/C);i++)for(let j=Math.floor((Math.min(P[a+1],P[b+1])-18)/C);j<=Math.floor((Math.max(P[a+1],P[b+1])+18)/C);j++){const q=i*1e5+j;(H.get(q)??H.set(q,[]).get(q)).push(a,c,RW[e]/2)}}}
   // cách mép đường gần nhất; đường phố tính trong 16 m, lối nhỏ trong 7 m
-  const need=(x,y)=>{let near=0;const l=H.get(Math.floor(x/C)*1e5+Math.floor(y/C));if(!l)return 0;for(let i=0;i<l.length;i+=2){const a=l[i],c=l[i+1],ax=P[a],ay=P[a+1],vx=P[a+4]-ax,vy=P[a+5]-ay,t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(ax+vx*t-x,ay+vy*t-y)-W[c]/2;if(d<.45)return 0;if(P[a+2]<1.5){if(c<6&&d<9)near=2;else if(d<(c<8?16:7))near=near||1}}return near};
+  const need=(x,y)=>{let near=0;const l=H.get(Math.floor(x/C)*1e5+Math.floor(y/C));if(!l)return 0;for(let i=0;i<l.length;i+=3){const a=l[i],c=l[i+1],ax=P[a],ay=P[a+1],vx=P[a+4]-ax,vy=P[a+5]-ay,t=Math.max(0,Math.min(1,((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(ax+vx*t-x,ay+vy*t-y)-l[i+2];if(d<.45)return 0;if(P[a+2]<1.5){if(c<6&&d<9)near=2;else if(d<(c<8?16:7))near=near||1}}return near};
   const out=[],pave=[];
   for(const poly of water)poly.forEach((r,ri)=>{const n=r.length/2,p=[];for(let i=0;i<n;i++)p.push([r[i*2]/10,r[i*2+1]/10]);
     if(Math.hypot(p[0][0]-p[n-1][0],p[0][1]-p[n-1][1])>.05)p.push(p[0]);

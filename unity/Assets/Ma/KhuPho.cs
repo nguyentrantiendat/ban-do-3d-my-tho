@@ -2,22 +2,26 @@ using System;using System.Collections.Generic;using UnityEngine;
 // Dữ liệu khu phố: va chạm 2D, mạng đường, điểm đón trả. Mọi vị trí tính theo mét của bản đồ (x đông, y bắc).
 [Serializable]public class Diem{public string ten;public float x,y,hx,hy;}
 [Serializable]public class Duong{public int a,b,c,f;public float w;public string t;public float[] p;[NonSerialized]public float[] s;[NonSerialized]public float dai;}
-[Serializable]class Tep{public float[] va,than,choi;public Diem[] diem;public Duong[] duong;}
+[Serializable]class Tep{public string he;public float[] va,than,choi;public Diem[] diem;public Duong[] duong;}
 public class KhuPho{
   public readonly Diem[] diem;public readonly Duong[] duong;public readonly float[] choi;
   public readonly Dictionary<int,List<int>> nut=new();
   readonly float[] va,than;readonly Dictionary<int,List<int>> luoi=new(),luoiThan=new();const float O=12;
   static int K(int i,int j)=>i*10007+j;
   public KhuPho(string json){
-    var t=JsonUtility.FromJson<Tep>(json);va=t.va;than=t.than;diem=t.diem;duong=t.duong;choi=t.choi;
+    var t=JsonUtility.FromJson<Tep>(json);va=t.va;than=t.than;diem=t.diem;duong=t.duong;choi=t.choi;he=Convert.FromBase64String(t.he);hx=(int)choi[0];hy=(int)choi[2];hw=(int)(choi[1]-choi[0])*2;hh=(int)(choi[3]-choi[2])*2;
     for(int i=0;i<va.Length;i+=5){int x0=F(Mathf.Min(va[i],va[i+2])-1),x1=F(Mathf.Max(va[i],va[i+2])+1),y0=F(Mathf.Min(va[i+1],va[i+3])-1),y1=F(Mathf.Max(va[i+1],va[i+3])+1);for(int a=x0;a<=x1;a++)for(int b=y0;b<=y1;b++)Them(luoi,K(a,b),i);}
     for(int i=0;i<than.Length;i+=3)for(int a=F(than[i]-1);a<=F(than[i]+1);a++)for(int b=F(than[i+1]-1);b<=F(than[i+1]+1);b++)Them(luoiThan,K(a,b),i);
     for(int e=0;e<duong.Length;e++){var d=duong[e];int n=d.p.Length/2;d.s=new float[n];for(int i=1;i<n;i++)d.s[i]=d.s[i-1]+new Vector2(d.p[i*2]-d.p[i*2-2],d.p[i*2+1]-d.p[i*2-1]).magnitude;d.dai=d.s[n-1];Them(nut,d.a,e);if(d.b!=d.a)Them(nut,d.b,e);}
   }
   static int F(float v)=>Mathf.FloorToInt(v/O);
   static void Them(Dictionary<int,List<int>> d,int k,int v){if(!d.TryGetValue(k,out var l))d[k]=l=new();l.Add(v);}
+  // vỉa hè: lưới bit 0,5 m, nội suy để xe leo lề êm
+  static byte[] he;static int hx,hy,hw,hh;public const float LE=.15f;
+  static float O1(int i,int j){if(he==null||i<0||j<0||i>=hw||j>=hh)return 0;int n=j*hw+i;return(he[n>>3]>>(n&7))&1;}
+  static float He(float x,float y){float a=(x-hx)*2-.5f,b=(y-hy)*2-.5f;int i=Mathf.FloorToInt(a),j=Mathf.FloorToInt(b);a-=i;b-=j;return LE*Mathf.Lerp(Mathf.Lerp(O1(i,j),O1(i+1,j),a),Mathf.Lerp(O1(i,j+1),O1(i+1,j+1),a),b);}
   /// Cầu Quay: mặt cầu 2,4 m, dài 64 m, hai đầu dốc 13 m (khớp với tools/unity/xuat_khu_pho.mjs)
-  public static float Cao(float x,float y){float X=x-942.5f,Y=y-93.5f,c=Mathf.Cos(-.08f),s=Mathf.Sin(-.08f),u=Mathf.Abs(X*c+Y*s),v=Mathf.Abs(Y*c-X*s);if(v>=8.5f||u>=45||v>=6.8f&&u<39)return 0;float h=u<32?2.45f:2.45f*(.5f+.5f*Mathf.Cos((u-32)/13*Mathf.PI));return v<5.5f||u<39?h:h*(1-(v-5.5f)/3);}
+  public static float Cao(float x,float y){float X=x-942.5f,Y=y-93.5f,c=Mathf.Cos(-.08f),s=Mathf.Sin(-.08f),u=Mathf.Abs(X*c+Y*s),v=Mathf.Abs(Y*c-X*s);if(v>=8.5f||u>=45||v>=6.8f&&u<39)return He(x,y);float h=u<32?2.45f:2.45f*(.5f+.5f*Mathf.Cos((u-32)/13*Mathf.PI));return v<5.5f||u<39?h:h*(1-(v-5.5f)/3);}
   public bool Trong(Vector2 p,float le=0)=>p.x>choi[0]+le&&p.x<choi[1]-le&&p.y>choi[2]+le&&p.y<choi[3]-le;
   /// Đẩy vòng tròn ra khỏi tường, bờ nước, thân cây. Trả về hướng đẩy (0 nếu không chạm).
   public Vector2 Day(ref Vector2 p,float r){

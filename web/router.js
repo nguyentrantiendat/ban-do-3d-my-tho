@@ -9,7 +9,9 @@ let G;
 export async function loadGraph(base=''){
   if(G)return G;
   const r=await fetch(base+'/data/graph.json?v='+__V__);if(!r.ok)throw Error('Không tải được mạng đường.');
-  const d=await r.json(),n=d.nodes.length/2,X=new Float64Array(n),Y=new Float64Array(n);
+  const d=await r.json(),t=await fetch(base+'/data/pho_that.json?v='+__V__).then(r=>r.ok?r.json():null).catch(()=>null);
+  if(t){for(const k in t.n)[d.nodes[k*2],d.nodes[k*2+1]]=t.n[k];for(const k in t.e)d.edges[k]=[...d.edges[k].slice(0,6),...t.e[k].slice(3)]}
+  const n=d.nodes.length/2,X=new Float64Array(n),Y=new Float64Array(n);
   for(let i=0;i<n;i++){X[i]=106+d.nodes[2*i]/1e6;Y[i]=10+d.nodes[2*i+1]/1e6}
   const adj=Array.from({length:n},()=>[]),grid=new Map();
   const names=d.names.map(n=>/^(ngã|vòng xoay)/i.test(n)?'':n.replace(/^Đường (?=\p{Lu}|\d)/u,''));

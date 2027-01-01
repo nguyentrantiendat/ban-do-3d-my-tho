@@ -352,7 +352,7 @@ function vinhTrang(){
 // - Tháp chuông 1995 ĐỘC LẬP góc Tây-Bắc (3 tầng vuông thẳng tắp + đồng hồ tròn + VÒM LỒNG GÂN TRẮNG MỞ & thánh giá cao 30m)
 // - Đầy đủ 3 công trình sân: Hang đá Đức Mẹ góc Tây-Nam, Tượng Chúa Giêsu trên bệ đá đỏ sân Tây-Bắc & Đài Đức Mẹ mái nhọn sân Nam
 function nhaTho(){
-  const g=tools(),YEL='#f3e2ae',TR='#fbf8ef',WOOD='#6c2c1b',ROOF='#c2aba0',C=hex(ROOF);
+  const g=tools(),YEL='#efe1ba',TR='#fbf8ef',WOOD='#43322a',ROOF='#c2aba0',C=hex(ROOF);
   // Nền thềm sân nhà thờ
   g.box(2,0,.22,52,25,.44,'#d9d4c7',18);
 
@@ -420,6 +420,9 @@ function nhaTho(){
   g.tri([19.0,-7.6,15.1],[19.0,7.6,15.1],[19.0,0,18.4],py0,11);
   g.quad([18.9,-8.0,15.05],[21.75,-8.0,15.05],[21.75,0,18.65],[18.9,0,18.65],pt0,12);
   g.quad([18.9,8.0,15.05],[21.75,8.0,15.05],[21.75,0,18.65],[18.9,0,18.65],pt0,12);
+  for(const[y,h]of[[-1.5,1.5],[0,2.1],[1.5,1.5]]){g.pointedArch(21.58,y,15.35,1.15,h+.2,TR,false,12);g.pointedArch(21.62,y,15.4,.8,h,'#5d6f78',false,4)}
+  for(let k=0;k<8;k++)for(const s of[-1,1])g.box(21.72,s*(7.5-k*.95),15.0+k*.44,.16,.34,.5,TR,12);
+  for(const s of[-1,1])for(let y=8.2;y<=11;y+=.9)g.box(21.2,s*y,14.2,.5,.5,.7,TR,12);
   g.cross(21.4,0,18.55,2.6,TR);
   // 5 bậc tam cấp đá sáng rộng
   for(let i=0;i<5;i++)g.box(22.1+i*.48,0,.62-i*.12,.52,10.6,.22,'#e2ddd1',18);
@@ -655,10 +658,10 @@ function vincom(){
       const t=-half+(i+.5)*w,[x,y]=at(.14,t);
       g.arch(x,y,12.1,w*.52+.7,w*.26+.65,W2,!ax,12);
       const[x2,y2]=at(.22,t);
-      g.arch(x2,y2,12.4,w*.52,w*.26+.02,GL,!ax,4);
+      const lung=ax&&s<0;g.arch(x2,y2,12.4,w*.52,w*.26+.02,lung?'#dedcd5':GL,!ax,lung?12:4);
       bx(.26,t,15.5,.5,.72,1.0,W2,12);
       bx(.12,t,3.0,.26,w-2.3,4.2,GL,4);
-      bx(.14,t,9.4,.26,w*.60,4.9,front||i%2===0?AD[n++%AD.length]:W2,front?23:12);
+      bx(.14,t,9.4,.26,w*.60,4.9,front?AD[n++%AD.length]:W2,front?23:12);
       bx(.14,t,19.1,.2,w*.58,2.2,W2,12);
     }
     if(front)bx(1.6,0,5.2,3.6,w*1.35,.55,'#d4d8dc',18);
@@ -826,73 +829,67 @@ function choMyTho(){
 // 16. CẦU QUAY MỸ THO (Thủ Khoa Huân – Đinh Bộ Lĩnh bắc qua Kênh Bảo Định)
 // 2 cặp trụ tháp thép tam giác nhọn + khung vòm nối trên cao + hệ dây văng trang trí hình đàn hạc phát sáng xanh-vàng về đêm (đúng ảnh thực tế!)
 function cauQuay(){
-  const g=tools(),ST='#dce4eb',DK='#525962',BLUE='#3a86ff',YL='#ffd147';
-  // Mặt cầu bê tông nhẹ cong qua Kênh Bảo Định + 4 trụ cầu dưới lòng kênh
-  g.box(0,0,3.2,64,13.6,.95,DK,18);
-  // hai đầu dốc dẫn lên cầu
+  // Theo Street View 9/2025 và ảnh 11/2023: cầu treo nhỏ, hai cổng thép xanh rêu, cáp chủ võng màu gỉ sắt, dây treo đứng xanh nhạt,
+  // lan can bê tông trắng, hai lề đi bộ nhô cao có bó vỉa sơn đỏ trắng
+  const g=tools(),ST='#3b6b57',CAP='#b2573a',DAY='#a3c6d6',LC='#eceeec',LE='#a8a398',BLUE='#3a86ff',PX=14.5,Z=3.675,Y=6.85;
+  g.box(0,0,3.2,64,13.6,.95,'#6a6d6c',18);
   for(const s of[-1,1])for(let i=0;i<20;i++){const h=3.6*(.5+.5*Math.cos((i+1)/20*Math.PI));if(h>.2)g.box(s*(32.5+i),0,h/2-.09,1,9.6,h-.18,'#a9aba6',18)}
-  for(const s of[-1,1]){
-    g.box(0,s*6.65,4.15,64,.36,1.1,'#e5e8ec',12);
-    // Dải đèn xanh chạy dọc lan can cầu về đêm
-    g.box(0,s*6.88,3.65,62,.14,.22,BLUE,2);
-  }
   for(const x of[-22,-9,9,22])for(const y of[-4.5,4.5])g.box(x,y,1.4,1.6,1.6,3.2,'#9da2a6',18);
-  // 2 cặp tháp thép tam giác nhọn đặc trưng (x = ±10.5, y = ±6.8, đỉnh cao 16.2m)
-  for(const sx of[-1,1]){
-    const px=sx*10.5;
-    for(const sy of[-1,1]){
-      const py=sy*6.85;
-      // Chân tháp tam giác vát nhọn lên đỉnh
-      g.cable([px-2.6,py,3.7],[px,py,16.2],.26,ST,12);
-      g.cable([px+2.6,py,3.7],[px,py,16.2],.26,ST,12);
-      g.cable([px,py,3.7],[px,py,16.2],.22,YL,2); // đường LED vàng chạy dọc sống tháp
-      // Hệ dây văng trang trí đàn hạc đổ về 2 phía bờ & giữa nhịp (phát sáng xanh dương về đêm!)
-      for(let i=1;i<=6;i++){
-        const reach=i*3.2,top=15.6-i*.95;
-        g.cable([px,py,top],[px+sx*reach,py,4.1],.09,BLUE,2);
-      }
-      for(let i=1;i<=4;i++){
-        const reach=i*2.4,top=15.2-i*1.1;
-        g.cable([px,py,top],[px-sx*reach,py,4.1],.09,BLUE,2);
-      }
-    }
-    // Thanh dầm khung vòm nối ngang đỉnh 2 trụ tháp qua mặt đường
-    g.cable([px,-6.85,15.8],[px,0,17.2],.22,ST,12);
-    g.cable([px,6.85,15.8],[px,0,17.2],.22,ST,12);
-    g.cable([px,-6.85,14.8],[px,6.85,14.8],.16,YL,2);
+  const cap=x=>{const a=Math.abs(x);if(a<=PX)return Z+2.7+7.1*(a/PX)**2;const t=(a-PX)/(32-PX);return Z+9.8-9*t+1.9*4*t*(t-1)*.5};
+  for(const s of[-1,1]){
+    g.box(0,s*5.3,Z+.1,64,2.5,.24,LE,18);
+    for(let i=0;i<64;i++)g.box(-31.5+i,s*4.0,Z+.13,1,.2,.3,i%2?'#b8402f':'#e9e5dc',0);
+    // lan can: trụ 2 m, hai thanh ngang bê tông trắng
+    for(let x=-32;x<=32;x+=2)g.box(x,s*6.55,Z+.55,.26,.3,1.1,LC,12);
+    for(const z of[.55,.98])g.box(0,s*6.55,Z+z,64,.2,.2,LC,12);
+    g.box(0,s*6.84,3.45,62,.1,.16,BLUE,2);
+    // cáp chủ và dây treo đứng
+    for(let x=-32;x<32;x+=2)g.cable([x,s*(Y-.05),cap(x)],[x+2,s*(Y-.05),cap(x+2)],.1,CAP,0);
+    for(let x=-30.8;x<31.5;x+=1.4){const z=cap(x);if(Math.abs(Math.abs(x)-PX)>.5&&z>Z+1.3)g.cable([x,s*(Y-.05),z],[x,s*(Y+.12),Z-.2],.055,DAY,0)}
+    for(const px of[-PX,PX])g.box(px,s*Y,Z+4.6,.34,.34,10.6,ST,0);
   }
+  // giàn thép nối đầu cổng, mỏng, giữa hơi gồ lên
+  for(const px of[-PX,PX]){const n=10,tr=i=>{const y=-Y+i/n*2*Y,u=Math.abs(y)/Y;return[[px,y,Z+9.05+.25*(1-u)],[px,y,Z+9.55+.7*(1-u)**.8]]};
+    for(let i=0;i<n;i++){const[a,b]=tr(i),[c,d]=tr(i+1);g.cable(a,c,.055,ST);g.cable(b,d,.065,ST);g.cable(a,b,.045,ST);g.cable(i%2?a:b,i%2?d:c,.04,ST)}}
   return g.done();
 }
 
 // 17. KHU DI TÍCH NHÀ BẠCH CÔNG TỬ (62 Đinh Bộ Lĩnh, 1925)
 // Biệt thự Đông Dương 1 tầng tường vàng kem, sảnh 3 vòm đắp nổi hoa văn, mái ngói vảy cá 8 bờ mái nâu đỏ + đình bát giác/bán nguyệt sân vườn
 function nhaBachCongTu(){
-  const g=tools(),YEL='#f2e2b8',TR='#fbf8f0',RF='#c7b1a4',SH='#e4e1d8';
-  // Nền tam cấp & thân biệt thự 21m x 16.5m
-  g.box(0,0,.45,22.5,18.2,.9,'#bfb9ab',18);
-  g.box(0,0,3.1,20.4,16.2,4.5,YEL,11);
-  g.box(0,0,5.55,21.2,17.0,.42,TR,12);
-  // Mái ngói vảy cá 8 bờ mái (mái chính 4 dốc + 2 mái cánh nhô ngang) kèm chóp trang trí trắng
-  g.hip(0,0,5.7,22.4,18.2,4.2,RF,15,.44);
-  g.hip(0,0,5.7,11.5,20.2,3.6,RF,15,.22);
-  g.box(0,0,10.05,5.2,.32,.48,TR,12);
-  for(const x of[-2.5,2.5])g.ball(x,0,10.45,.24,.24,.38,TR,0,1);
-  // Sảnh đón 3 vòm phía trước (mặt +X) có trán tường cong trang trí & bậc tam cấp
-  g.box(11.4,0,3.0,3.4,11.4,4.5,YEL,11);
-  g.box(11.6,0,5.4,3.8,12.0,.42,TR,12);
-  g.gable(11.4,0,5.55,3.8,11.6,2.1,RF,YEL,15,11);
-  for(const y of[-3.6,0,3.6])g.arch(13.16,y,.9,2.8,3.6,'#3a2f2a',false,0);
-  for(let i=0;i<4;i++)g.box(13.4+i*.42,0,.75-i*.18,.44,6.4,.2,'#d8d2c6',18);
-  // Cửa sổ chớp trắng kèm ô văng lợp ngói xiên quanh nhà
-  for(const s of[-1,1])for(const x of[-6.5,-1.5,3.5]){
-    g.box(x,s*8.16,2.9,2.1,.18,2.4,SH,0);
-    g.box(x,s*8.55,4.25,2.6,.9,.28,RF,15);
-  }
-  // Đình bán nguyệt cột trắng ở sân Đông-Nam (khớp ảnh vệ tinh!)
-  const px=15.5,py=11.5;
-  g.lathe(px,py,[[5.2,0],[5.2,.35],[0,.35]],'#dad4c7',16,1,18);
-  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;g.box(px+Math.cos(a)*4.2,py+Math.sin(a)*4.2,2.1,.34,.34,3.5,TR,12)}
-  g.lathe(px,py,[[5.6,3.8],[0,5.9]],RF,12,1,15);
+  // Theo ảnh toàn cảnh 7/2019: nhà một tầng vàng kem, mái ngói nâu sẫm, tiền sảnh ba vòm, trán tường cuộn hoa, hai cánh cửa chớp trắng, hồ sen tròn trước sân
+  const g=tools(),YEL='#efdcae',TR='#fbf6ea',RF='#7d5a4b',NG='#c8714a',SH='#eeebe2',TOI='#4a3d36',X=8.2;
+  g.box(0,0,.45,17.6,22.4,.9,'#c9c0ae',18);
+  g.box(-.6,0,3.1,15.2,20.6,4.5,YEL,11);
+  // hiên trước lùi vào giữa hai cánh
+  g.box(-.6,0,5.5,16.4,21.6,.38,TR,12);
+  g.hip(-.6,0,5.7,18,23,4.4,RF,15,.52);
+  // diềm hoa trắng trên nóc
+  g.box(-.6,0,10.2,.14,11.6,.22,TR,12);for(let y=-5.6;y<=5.6;y+=.56)g.box(-.6,y,10.45,.1,.26,.42,TR,12,{tx:.3,ty:.3});
+  for(const s of[-1,1])g.ball(-.6,s*5.9,10.5,.2,.2,.5,TR,0,1);
+  // tiền sảnh: khối giữa nhô ra, vòm lớn, hai cặp cột
+  g.box(X+.2,0,3.15,2.6,5.6,4.6,YEL,11);g.arch(X+1.53,0,.95,2.9,3.95,TR,false,12);g.arch(X+1.56,0,.95,2.5,3.7,TOI,false,0);
+  g.box(X+1.6,0,2.2,.1,2.2,2.5,'#a8957a',0);
+  for(const s of[-1,1]){for(const y of[1.72,2.62]){g.box(X+1.75,s*y,1.35,.6,.62,.9,TR,12);g.lathe(X+1.75,s*y,[[.25,1.8],[.21,4.75]],YEL,10,1,11);g.box(X+1.75,s*y,4.9,.6,.62,.32,TR,12)}
+    g.box(X+1.58,s*2.17,1.55,.16,.5,.95,TR,12);g.arch(X+1.57,s*2.17,2.5,.42,1.5,TOI,false,0)}
+  g.box(X+.5,0,5.3,3.4,6.6,.5,TR,12);g.box(X+.5,0,5.95,2.9,6.2,.85,YEL,11);g.box(X+.5,0,6.45,3.2,6.6,.2,TR,12);
+  // trán tường cuộn và hai bình đá
+  g.box(X+1.3,0,7.0,.5,3.6,.9,YEL,11,{ty:.72});g.box(X+1.45,0,7.55,.5,2.4,.45,TR,12,{ty:.5});for(const s of[-1,1]){g.ball(X+1.5,s*1.15,7.55,.25,.5,.42,TR,0,1);g.lathe(X+1.3,s*2.85,[[.22,6.55],[.1,6.8],[.3,7.15],[.2,7.45],[0,7.85]],TR,8)}
+  for(let y=-1.2;y<=1.2;y+=.6)g.ball(X+2.0,y,5.95,.08,.24,.2,TR,0,1);
+  // hai vòm bên của hiên, lan can con tiện
+  for(const s of[-1,1]){const y=s*4.35;g.arch(X-1.16,y,1.2,2.7,3.7,TR,false,12);g.arch(X-1.12,y,1.2,2.35,3.5,TOI,false,0);g.box(X-.95,y,2.0,.24,2.7,.12,TR,12);for(let k=-1.1;k<=1.1;k+=.37)g.box(X-.95,y+k,1.55,.13,.14,.85,TR,12);
+    for(const e of[-1.5,1.5])g.box(X-.95,y+e,3.1,.36,.4,4.4,TR,12);
+    // hai cánh: cửa chớp trắng, mái hắt ngói đỏ nhỏ
+    const w=s*8.2;g.box(X-.55,w,3.1,1.4,4.3,4.5,YEL,11);g.box(X-.5,w,5.5,1.8,4.8,.38,TR,12);for(const e of[-.85,.85]){g.box(X+.18,w+e,2.75,.1,1.3,2.5,TR,12);for(let k=0;k<9;k++)g.box(X+.25,w+e,1.75+k*.25,.06,1.08,.16,SH,0)}
+    const q=hex(NG);g.quad([X+1.5,w-2.5,4.1],[X+1.5,w+2.5,4.1],[X+.1,w+2.1,5.1],[X+.1,w-2.1,5.1],q,15);for(const e of[-1,1])g.tri([X+1.5,w+e*2.5,4.1],[X+.1,w+e*2.5,4.1],[X+.1,w+e*2.1,5.1],q,15);
+    for(const e of[-2.05,2.05])g.box(X+.2,w+e,3.1,.3,.34,4.5,TR,12);
+    // hông nhà
+    for(const x of[-6,-2.5,1,4.2]){g.box(x,s*10.34,2.75,1.4,.1,2.5,TR,12);g.box(x,s*10.4,2.75,1.15,.08,2.2,SH,0)}}
+  // thềm gạch đỏ
+  for(let i=0;i<5;i++)g.box(X+1.9+i*.42,0,.8-i*.17,.44,7.4+i*.5,.18,'#a9573c',18);
+  // hồ sen tròn viền xanh
+  g.lathe(X+11.5,0,[[5.6,0],[5.6,.55],[5.2,.55],[5.2,.3]],'#8fb9d6',24,1,18);g.lathe(X+11.5,0,[[5.2,.3],[0,.3]],'#3c4a3c',24,1,4);
+  for(let i=0;i<46;i++){const a=i*2.4,r=.6+Math.sqrt(i/46)*4.3;g.lathe(X+11.5+Math.cos(a)*r,Math.sin(a)*r,[[.42,.36],[0,.34]],i%3?'#6f9a4c':'#86ad5a',7)}
   return g.done();
 }
 
